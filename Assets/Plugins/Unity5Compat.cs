@@ -74,6 +74,7 @@ namespace Boo.Lang.Runtime
 public class ParticleEmitter : Component
 {
 	public bool emit { get; set; }
+    public bool enabled { get; set; }
 	public float minEmission { get; set; }
 	public float maxEmission { get; set; }
 	public float minEnergy { get; set; }
