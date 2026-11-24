@@ -1,0 +1,306 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Boo.Lang;
+using UnityEngine;
+
+[Serializable]
+public class MeleeScript : MonoBehaviour
+{
+	[Serializable]
+	internal sealed class _0024MeleeAttack_0024613 : GenericGenerator<WaitForSeconds>
+	{
+		[Serializable]
+		internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
+		{
+			internal MeleeScript _0024self__0024614;
+
+			public _0024(MeleeScript self_)
+			{
+				_0024self__0024614 = self_;
+			}
+
+			public override bool MoveNext()
+			{
+				int num;
+				switch (_state)
+				{
+				default:
+					if (_0024self__0024614.inAttack)
+					{
+						goto case 1;
+					}
+					_0024self__0024614.inAttack = true;
+					if (_0024self__0024614.axeHit != string.Empty)
+					{
+						_0024self__0024614.weaponAnim.GetComponent<Animation>()[_0024self__0024614.axeHit].speed = _0024self__0024614.weaponAnim.GetComponent<Animation>()[_0024self__0024614.axeHit].clip.length / _0024self__0024614.hitSpeed;
+						_0024self__0024614.weaponAnim.GetComponent<Animation>().Play(_0024self__0024614.axeHit);
+					}
+					num = (Yield(2, new WaitForSeconds(0.1f)) ? 1 : 0);
+					break;
+				case 2:
+					if (_0024self__0024614.stScript.soundOn == 0)
+					{
+						_0024self__0024614.GetComponent<AudioSource>().clip = _0024self__0024614.soundAxeSlash;
+						_0024self__0024614.GetComponent<AudioSource>().Play();
+					}
+					num = (Yield(3, new WaitForSeconds(0.1f)) ? 1 : 0);
+					break;
+				case 3:
+					_0024self__0024614.StartCoroutine(_0024self__0024614.MeleeAttackHit());
+					YieldDefault(1);
+					goto case 1;
+				case 1:
+					num = 0;
+					break;
+				}
+				return (byte)num != 0;
+			}
+		}
+
+		internal MeleeScript _0024self__0024615;
+
+		public _0024MeleeAttack_0024613(MeleeScript self_)
+		{
+			_0024self__0024615 = self_;
+		}
+
+		public override IEnumerator<WaitForSeconds> GetEnumerator()
+		{
+			return new _0024(_0024self__0024615);
+		}
+	}
+
+	[Serializable]
+	internal sealed class _0024MeleeAttackHit_0024616 : GenericGenerator<WaitForSeconds>
+	{
+		[Serializable]
+		internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
+		{
+			internal Vector3 _0024direction_0024617;
+
+			internal RaycastHit _0024hit_0024618;
+
+			internal Vector3 _0024contact_0024619;
+
+			internal Quaternion _0024rotation_0024620;
+
+			internal GameObject _0024default1_0024621;
+
+			internal GameObject _0024default2_0024622;
+
+			internal MeleeScript _0024self__0024623;
+
+			public _0024(MeleeScript self_)
+			{
+				_0024self__0024623 = self_;
+			}
+
+			public override bool MoveNext()
+			{
+				int state = _state;
+				int num;
+				if (state != 2)
+				{
+					if (state != 1)
+					{
+						_0024direction_0024617 = _0024self__0024623.transform.TransformDirection(0f, 0f, 1f);
+						_0024hit_0024618 = default(RaycastHit);
+						if (Physics.Raycast(_0024self__0024623.transform.position, _0024direction_0024617, out _0024hit_0024618, 1000f, _0024self__0024623.layerMask.value))
+						{
+							_0024contact_0024619 = _0024hit_0024618.point;
+							_0024rotation_0024620 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024618.normal);
+							if (!(_0024hit_0024618.distance >= _0024self__0024623.meleeAttackRange))
+							{
+								if ((bool)_0024hit_0024618.rigidbody)
+								{
+									_0024hit_0024618.rigidbody.AddForceAtPosition(_0024self__0024623.force * _0024direction_0024617, _0024hit_0024618.point);
+								}
+								if (_0024hit_0024618.transform.tag == "Untagged" || _0024hit_0024618.transform.tag == "Concrete" || _0024hit_0024618.transform.tag == "Dirt" || _0024hit_0024618.transform.tag == "Metal" || _0024hit_0024618.transform.tag == "canBeUsed" || _0024hit_0024618.transform.tag == "Vehicle")
+								{
+									_0024default1_0024621 = UnityEngine.Object.Instantiate(_0024self__0024623.meleeHitUntagged, _0024contact_0024619, _0024rotation_0024620);
+									_0024default1_0024621.transform.position = _0024hit_0024618.point;
+									_0024default1_0024621.transform.localPosition = _0024default1_0024621.transform.localPosition + 0.02f * _0024hit_0024618.normal;
+									if (_0024self__0024623.stScript.soundOn == 0)
+									{
+										_0024self__0024623.GetComponent<AudioSource>().clip = _0024self__0024623.meleeSlash;
+										_0024self__0024623.GetComponent<AudioSource>().Play();
+									}
+								}
+								if (_0024hit_0024618.transform.tag == "Wood")
+								{
+									_0024default2_0024622 = UnityEngine.Object.Instantiate(_0024self__0024623.meleeHitWood, _0024contact_0024619, _0024rotation_0024620);
+									_0024default2_0024622.transform.position = _0024hit_0024618.point;
+									_0024default2_0024622.transform.localPosition = _0024default2_0024622.transform.localPosition + 0.02f * _0024hit_0024618.normal;
+									if (_0024self__0024623.stScript.soundOn == 0)
+									{
+										_0024self__0024623.GetComponent<AudioSource>().clip = _0024self__0024623.meleeSlash;
+										_0024self__0024623.GetComponent<AudioSource>().Play();
+									}
+								}
+								if (_0024hit_0024618.transform.tag == "Enemy")
+								{
+									UnityEngine.Object.Instantiate(_0024self__0024623.meleeHitEnemy, _0024contact_0024619, _0024rotation_0024620);
+								}
+								_0024hit_0024618.collider.SendMessageUpwards("ApplyDamage", _0024self__0024623.meleeDamage, SendMessageOptions.DontRequireReceiver);
+							}
+						}
+						num = (Yield(2, new WaitForSeconds(0.5f)) ? 1 : 0);
+						goto IL_0402;
+					}
+				}
+				else
+				{
+					_0024self__0024623.inAttack = false;
+					YieldDefault(1);
+				}
+				num = 0;
+				goto IL_0402;
+				IL_0402:
+				return (byte)num != 0;
+			}
+		}
+
+		internal MeleeScript _0024self__0024624;
+
+		public _0024MeleeAttackHit_0024616(MeleeScript self_)
+		{
+			_0024self__0024624 = self_;
+		}
+
+		public override IEnumerator<WaitForSeconds> GetEnumerator()
+		{
+			return new _0024(_0024self__0024624);
+		}
+	}
+
+	public float hitSpeed;
+
+	public float drawSpeed;
+
+	public GameObject weaponAnim;
+
+	public string idleAnim;
+
+	public float meleeAttackRange;
+
+	public float meleeDamage;
+
+	public AudioClip meleeSlash;
+
+	public GameObject meleeHitUntagged;
+
+	public GameObject meleeHitEnemy;
+
+	public GameObject meleeHitWood;
+
+	private bool inAttack;
+
+	public string axeHit;
+
+	public string DrawAnimation;
+
+	public AudioClip soundDraw;
+
+	public AudioClip soundAxeSlash;
+
+	public Texture2D crosshair;
+
+	public GUISkin mySkin;
+
+	public float force;
+
+	public bool selected;
+
+	public LayerMask layerMask;
+
+	public EZButtoncs mbt;
+
+	public SaveTool stScript;
+
+	public MeleeScript()
+	{
+		idleAnim = "Idle";
+		meleeAttackRange = 3f;
+		meleeDamage = 300f;
+		axeHit = "HitAnim";
+		DrawAnimation = "DrawAXE";
+		force = 400f;
+	}
+
+	public virtual void Awake()
+	{
+		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
+		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
+	}
+
+	public virtual void Start()
+	{
+		weaponAnim.GetComponent<Animation>().wrapMode = WrapMode.Loop;
+		weaponAnim.GetComponent<Animation>()[axeHit].wrapMode = WrapMode.Once;
+		weaponAnim.GetComponent<Animation>()[axeHit].layer = 1;
+		inAttack = false;
+	}
+
+	public virtual void Update()
+	{
+		if (selected)
+		{
+			if (mbt.btpress)
+			{
+				StartCoroutine(MeleeAttack());
+			}
+			if (!inAttack)
+			{
+				weaponAnim.GetComponent<Animation>().CrossFade(idleAnim);
+			}
+		}
+	}
+
+	public virtual void OnGUI()
+	{
+		if (crosshair != null)
+		{
+			int num = crosshair.width / 2;
+			int num2 = crosshair.height / 2;
+			Rect position = new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2);
+			GUI.DrawTexture(position, crosshair);
+		}
+	}
+
+	public virtual IEnumerator MeleeAttack()
+	{
+		return new _0024MeleeAttack_0024613(this).GetEnumerator();
+	}
+
+	public virtual IEnumerator MeleeAttackHit()
+	{
+		return new _0024MeleeAttackHit_0024616(this).GetEnumerator();
+	}
+
+	public virtual void DrawWeapon()
+	{
+		bool flag = true;
+		if (stScript.soundOn == 0)
+		{
+			GetComponent<AudioSource>().clip = soundDraw;
+			GetComponent<AudioSource>().Play();
+		}
+		weaponAnim.GetComponent<Animation>()[DrawAnimation].speed = drawSpeed;
+		weaponAnim.GetComponent<Animation>().Play(DrawAnimation);
+		selected = true;
+	}
+
+	public virtual void Deselect()
+	{
+		if (inAttack)
+		{
+			inAttack = false;
+		}
+		selected = false;
+	}
+
+	public virtual void Main()
+	{
+	}
+}

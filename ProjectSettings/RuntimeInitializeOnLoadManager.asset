@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!300 &1
+RuntimeInitializeOnLoadManager:
+  m_ObjectHideFlags: 0
+  m_AssemblyNames:
+  - Assembly-CSharp
+  - UnityEditor.Advertisements
+  m_NamespaceNames:
+  - 
+  - UnityEditor.Advertisements
+  m_ClassInfos:
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PCControls
+    m_NumOfMethods: 1
+    m_MethodIndex: 0
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortDiscord
+    m_NumOfMethods: 1
+    m_MethodIndex: 1
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortFreeCam
+    m_NumOfMethods: 1
+    m_MethodIndex: 2
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortLevelExtras
+    m_NumOfMethods: 1
+    m_MethodIndex: 3
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortMenuExtras
+    m_NumOfMethods: 1
+    m_MethodIndex: 4
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortStatsOverlay
+    m_NumOfMethods: 1
+    m_MethodIndex: 5
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 0
+    m_NamespaceIndex: 0
+    m_ClassName: PortCreditOverlay
+    m_NumOfMethods: 1
+    m_MethodIndex: 6
+    m_IsUnityClass: 0
+  - m_AssemblyNameIndex: 1
+    m_NamespaceIndex: 1
+    m_ClassName: UnityAdsEditor
+    m_NumOfMethods: 1
+    m_MethodIndex: 7
+    m_IsUnityClass: 0
+  m_ClassMethodInfos:
+  - m_ClassIndex: 0
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 1
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 2
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 3
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 4
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 5
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 6
+    m_MethodName: Spawn
+    m_OrderNumber: 0
+  - m_ClassIndex: 7
+    m_MethodName: EditorOnLoad
+    m_OrderNumber: 0
+  m_BeforeUnityMethodExecutionOrders: 07000000
+  m_AfterUnityMethodExecutionOrders:
+  m_BeforeMethodExecutionOrders:
+  m_AfterMethodExecutionOrders: 00000000010000000200000003000000040000000500000006000000
+  m_FullClassNames: []

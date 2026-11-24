@@ -1,0 +1,211 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_Scenes:
+  - enabled: 1
+    path: Assets/01Scene/StartScene/TotalMenu1add11.unity
+    guid: 2cfc1af13347cd04aa83f332d3223b33
+  - enabled: 1
+    path: Assets/01Scene/StartScene/TotalMenu2add11.unity
+    guid: 60bd02af98b97e64087df73ec4743335
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/instruction.unity
+    guid: 784b39e0ab8a54e49b4b4dc61bd203f1
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s11.unity
+    guid: d2ca36c5cc1df4a4aacc11b17f96482d
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s12.unity
+    guid: 5b21c08e712e5604f8fa148d6cbfc62f
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s13.unity
+    guid: d9db25dbdb8c62940bde0d34343d0249
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s14.unity
+    guid: 8d0c3c3b0c2b64b49afc6a96bb0558b7
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s15.unity
+    guid: c51f2e2f3fed50f449339a029958f497
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s16.unity
+    guid: 42618814db6f43e4c90b841eba2a490b
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s21.unity
+    guid: 95be13eeb909e1943b7dc8a43b10ed56
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s22.unity
+    guid: 48ecb3adac7466d4aae51df2a3656303
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s23.unity
+    guid: 04a4af9b5019b5e4baf5870c4ca2c805
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s24.unity
+    guid: 0e1ddafb3c8cf9d4bbdc25e2968ff721
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s25.unity
+    guid: 094caf26e060b4740adf539418d345b8
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s26.unity
+    guid: 4cc163d15b754bb4bbff209d5ea2f1ed
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s31.unity
+    guid: a790b97ca187da74ba2b8c0b99da7b01
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s32.unity
+    guid: 0639bd72180dc3a40993fa53c1d29f63
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s33.unity
+    guid: f6079438b2f23674a8b98d4bd037cf01
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s34.unity
+    guid: ead3a355c868b8147aea57bb33a88552
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s35.unity
+    guid: 11d3d3018a183f140b5f91bdd64d2303
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s36.unity
+    guid: 7be1788289824f148acd0de8f77af8aa
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s41.unity
+    guid: 3ad2b33ea3d1fdb4cb2af2aac7352fe4
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s42.unity
+    guid: 9334a1af2d856bc4b997b953cc5d6eb3
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s43.unity
+    guid: f271011415241cf4fac571503f88aa54
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s44.unity
+    guid: c3d27a6cbd0554f40818e349fc30fb64
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s45.unity
+    guid: 5fa68721520842c46801dcea17eb3fec
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s46.unity
+    guid: 1cc2dc45dcfdcf048beed2675fe82190
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s51.unity
+    guid: 2c6f5e17b0d633f4289dec48d5c77d7b
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s52.unity
+    guid: af51c46951660bd4dae716a4a5af985e
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s53.unity
+    guid: a4a21d8630f2575448a935ab60b8b093
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s54.unity
+    guid: c0f3cb13e74d9374694a190a845fd478
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s55.unity
+    guid: e80483d210d93fd49a2bae44c40823d5
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s56.unity
+    guid: c3c8027e33d33194da2eb0ad7f0ed5e4
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s61.unity
+    guid: b24c01a930b78824b8f2c0a3cad18d6e
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s62.unity
+    guid: 38830173f9125414a82d70a028c89389
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s63.unity
+    guid: baf590a5e7e2682408a8ce9bac28cc87
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s64.unity
+    guid: bcd7ed49f4ed10643adf280a19689029
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s65.unity
+    guid: f3368490608054344993a63cb260ce4c
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s66.unity
+    guid: 5558e77c649db6c469f60a961c138171
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s71.unity
+    guid: 45052d8388852544b98d1a6251a4020a
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s72.unity
+    guid: aea21f4c981b0ce4dbacb77a218f4b88
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s73.unity
+    guid: 40f86317e2cd645478fb92a152dac5de
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s74.unity
+    guid: 8d0db5216fa3323478b8342454557045
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s75.unity
+    guid: 1850218145e882b43ad6a1c659701c81
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s76.unity
+    guid: 6fd9b4069d606fe4394456c34a1edcea
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s81.unity
+    guid: f11183cd80fe0114cba0f85e7dfd3099
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s82.unity
+    guid: 18fe93fb8a4225d48bc4b7324c476d33
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s83.unity
+    guid: 7c8bbd67f8e092342854336069fc4674
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s84.unity
+    guid: 1d678cffc26fb084ebfd8e85f510e07b
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s85.unity
+    guid: b6ce907192fbbed42b792ffe665d8893
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s86.unity
+    guid: 10b81e37625e1e44b8b4346e2e6e543e
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s91.unity
+    guid: 0a528bca9ccabec43aa24673757e9e60
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s92.unity
+    guid: eca421f6d132902428569233017832d8
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s93.unity
+    guid: 4807becc6a1600e40b45f3fa9de31e6d
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s94.unity
+    guid: a40e755fcab2f57489ac188813a5cf19
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s95.unity
+    guid: 1c2ab89fce2c8d2499f2b2a37f4bc1dc
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s96.unity
+    guid: 3d18b5d8cb465524ebf1b9cd2ff0adff
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s101.unity
+    guid: 9df68fb3c99557b499ddf7d2651ccb40
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s102.unity
+    guid: 932d4550295f44b41b1aa9656cb0a837
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s103.unity
+    guid: 3955cb51a9f3a8448bc9d6849d95dfa1
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s104.unity
+    guid: 741112688c8e1ea48ab4adc6a3f44b9c
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s105.unity
+    guid: 63041e7c96d3d514897e80eadcd75c3b
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s106.unity
+    guid: aac82e21c26be9d4bb873e16f024297a
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s111.unity
+    guid: 1d69855a1e9765d44b0428d0097ed0a4
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s112.unity
+    guid: 61d5c359d0e6ad748838e03e6c4523c1
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s113.unity
+    guid: 5c8e862738f668140805c7f75bbb7af9
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s114.unity
+    guid: bc454f76ecde2e243a478d1c082389ce
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/s115.unity
+    guid: d989bd25101807b4ab31a7b14d08b144

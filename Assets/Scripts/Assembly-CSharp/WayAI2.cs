@@ -1,0 +1,415 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Boo.Lang;
+using UnityEngine;
+
+[Serializable]
+public class WayAI2 : MonoBehaviour
+{
+	[Serializable]
+	internal sealed class _0024damageCall_00241022 : GenericGenerator<WaitForSeconds>
+	{
+		[Serializable]
+		internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
+		{
+			internal WayAI2 _0024self__00241023;
+
+			public _0024(WayAI2 self_)
+			{
+				_0024self__00241023 = self_;
+			}
+
+			public override bool MoveNext()
+			{
+				int state = _state;
+				int num;
+				if (state != 2)
+				{
+					if (state == 1)
+					{
+						goto IL_00e0;
+					}
+					if (!_0024self__00241023.turnOn2)
+					{
+						_0024self__00241023.turnOn2 = true;
+						num = (Yield(2, new WaitForSeconds(_0024self__00241023.damageDelay)) ? 1 : 0);
+						goto IL_00f4;
+					}
+				}
+				else
+				{
+					_0024self__00241023.target.SendMessage("PlayerDamage", _0024self__00241023.hitPoints);
+					if (_0024self__00241023.stScript.soundOn == 0)
+					{
+						_0024self__00241023.GetComponent<AudioSource>().PlayOneShot(_0024self__00241023.attack, 1f / _0024self__00241023.GetComponent<AudioSource>().volume);
+					}
+					_0024self__00241023.turnOn2 = false;
+				}
+				YieldDefault(1);
+				goto IL_00e0;
+				IL_00e0:
+				num = 0;
+				goto IL_00f4;
+				IL_00f4:
+				return (byte)num != 0;
+			}
+		}
+
+		internal WayAI2 _0024self__00241024;
+
+		public _0024damageCall_00241022(WayAI2 self_)
+		{
+			_0024self__00241024 = self_;
+		}
+
+		public override IEnumerator<WaitForSeconds> GetEnumerator()
+		{
+			return new _0024(_0024self__00241024);
+		}
+	}
+
+	[Serializable]
+	internal sealed class _0024onOffTimer_00241025 : GenericGenerator<WaitForSeconds>
+	{
+		[Serializable]
+		internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
+		{
+			internal WayAI2 _0024self__00241026;
+
+			public _0024(WayAI2 self_)
+			{
+				_0024self__00241026 = self_;
+			}
+
+			public override bool MoveNext()
+			{
+				int state = _state;
+				int num;
+				if (state != 2)
+				{
+					if (state != 1)
+					{
+						_0024self__00241026.onOff = true;
+						_0024self__00241026.anim.GetComponent<Animation>().CrossFade(_0024self__00241026.idleAnim);
+						_0024self__00241026.sc.playIn = false;
+						num = (Yield(2, new WaitForSeconds(_0024self__00241026.idleTime)) ? 1 : 0);
+						goto IL_00d1;
+					}
+				}
+				else
+				{
+					_0024self__00241026.anim.GetComponent<Animation>().CrossFade(_0024self__00241026.walkAnim);
+					_0024self__00241026.sc.playIn = true;
+					_0024self__00241026.onOff = false;
+					YieldDefault(1);
+				}
+				num = 0;
+				goto IL_00d1;
+				IL_00d1:
+				return (byte)num != 0;
+			}
+		}
+
+		internal WayAI2 _0024self__00241027;
+
+		public _0024onOffTimer_00241025(WayAI2 self_)
+		{
+			_0024self__00241027 = self_;
+		}
+
+		public override IEnumerator<WaitForSeconds> GetEnumerator()
+		{
+			return new _0024(_0024self__00241027);
+		}
+	}
+
+	[Serializable]
+	internal sealed class _0024exclamation_00241028 : GenericGenerator<WaitForSeconds>
+	{
+		[Serializable]
+		internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
+		{
+			internal WayAI2 _0024self__00241029;
+
+			public _0024(WayAI2 self_)
+			{
+				_0024self__00241029 = self_;
+			}
+
+			public override bool MoveNext()
+			{
+				int state = _state;
+				int num;
+				if (state != 2)
+				{
+					if (state == 1)
+					{
+						goto IL_0085;
+					}
+					if (!_0024self__00241029.turnOn)
+					{
+						_0024self__00241029.turnOn = true;
+						_0024self__00241029.ex.Hide(false);
+						num = (Yield(2, new WaitForSeconds(0.4f)) ? 1 : 0);
+						goto IL_0099;
+					}
+				}
+				else
+				{
+					_0024self__00241029.ex.Hide(true);
+				}
+				YieldDefault(1);
+				goto IL_0085;
+				IL_0085:
+				num = 0;
+				goto IL_0099;
+				IL_0099:
+				return (byte)num != 0;
+			}
+		}
+
+		internal WayAI2 _0024self__00241030;
+
+		public _0024exclamation_00241028(WayAI2 self_)
+		{
+			_0024self__00241030 = self_;
+		}
+
+		public override IEnumerator<WaitForSeconds> GetEnumerator()
+		{
+			return new _0024(_0024self__00241030);
+		}
+	}
+
+	public Transform target;
+
+	public SoundController1 sc;
+
+	public Waypoints wayPoint;
+
+	public float waypointDistance;
+
+	private Vector3 v3_moveDirection;
+
+	private float moveSpeed;
+
+	public int walkSpeed;
+
+	public int runSpeed;
+
+	public int rotationSpeed;
+
+	public int attackRange;
+
+	public int chaseRange;
+
+	public int giveUpRange;
+
+	public int dontComeCloserRange;
+
+	public float attackRepeatTime;
+
+	public float idleTime;
+
+	public float idleInterval;
+
+	public GameObject anim;
+
+	public float hitPoints;
+
+	public AudioClip attack;
+
+	private bool chasing;
+
+	private float attackTime;
+
+	private float idleTerm;
+
+	public string idleAnim;
+
+	public string attackIdleAnim;
+
+	public string walkAnim;
+
+	public string attackAnim;
+
+	public float idleSpeed;
+
+	public float attackSpeed;
+
+	public bool onOff;
+
+	private Transform myTransform;
+
+	public UIButton ex;
+
+	public bool turnOn;
+
+	public float damageDelay;
+
+	private bool turnOn2;
+
+	private SaveTool stScript;
+
+	public WayAI2()
+	{
+		waypointDistance = 10f;
+		v3_moveDirection = Vector3.zero;
+		walkSpeed = 2;
+		runSpeed = 6;
+		rotationSpeed = 3;
+		attackRange = 3;
+		chaseRange = 10;
+		giveUpRange = 20;
+		dontComeCloserRange = 4;
+		attackRepeatTime = 1.5f;
+		idleTime = 3f;
+		idleInterval = 5f;
+		hitPoints = 5f;
+		idleAnim = "idle";
+		walkAnim = "walk";
+		attackAnim = "attack";
+		idleSpeed = 0.4f;
+		attackSpeed = 0.7f;
+		damageDelay = 0.2f;
+	}
+
+	public virtual void Awake()
+	{
+		target = GameObject.FindWithTag("Player").transform;
+		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
+		myTransform = base.transform;
+		anim.GetComponent<Animation>().wrapMode = WrapMode.Loop;
+		if (attackRange != 0)
+		{
+			anim.GetComponent<Animation>()[attackAnim].wrapMode = WrapMode.Once;
+			anim.GetComponent<Animation>()[attackAnim].layer = 2;
+			anim.GetComponent<Animation>().Stop();
+		}
+	}
+
+	public virtual void Start()
+	{
+		hitPoints *= stScript.enemyA;
+		if (string.IsNullOrEmpty(attackIdleAnim))
+		{
+			attackIdleAnim = idleAnim;
+		}
+		myTransform.position = wayPoint.StartPosition();
+	}
+
+	public virtual void Update()
+	{
+		float magnitude = (target.position - myTransform.position).magnitude;
+		if (chasing)
+		{
+			if (!(magnitude <= (float)giveUpRange))
+			{
+				chasing = false;
+				turnOn = false;
+			}
+			if (!(magnitude <= (float)dontComeCloserRange))
+			{
+				moveSpeed = runSpeed;
+				anim.GetComponent<Animation>().CrossFade(walkAnim);
+				sc.playIn = true;
+			}
+			else
+			{
+				moveSpeed = 0f;
+				anim.GetComponent<Animation>()[attackIdleAnim].speed = idleSpeed;
+				anim.GetComponent<Animation>().CrossFade(attackIdleAnim);
+				sc.playIn = false;
+			}
+			myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;
+			myTransform.rotation = Quaternion.Slerp(myTransform.rotation, Quaternion.LookRotation(target.position - myTransform.position), (float)rotationSpeed * Time.deltaTime);
+			myTransform.eulerAngles = new Vector3(0f, myTransform.eulerAngles.y, 0f);
+			if (!(magnitude >= (float)attackRange) && !(Time.time <= attackTime))
+			{
+				sc.playIn = false;
+				anim.GetComponent<Animation>()[attackAnim].speed = attackSpeed;
+				anim.GetComponent<Animation>().CrossFade(attackAnim);
+				StartCoroutine(damageCall());
+				attackTime = Time.time + attackRepeatTime;
+			}
+		}
+		else
+		{
+			if (CanSeeTarget())
+			{
+				chasing = true;
+				StartCoroutine(exclamation());
+			}
+			if (!(Time.time <= idleTerm))
+			{
+				StartCoroutine(onOffTimer());
+				idleTerm = Time.time + idleInterval;
+			}
+			if (!onOff)
+			{
+				moveSpeed = walkSpeed;
+				myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;
+				myTransform.rotation = Quaternion.Slerp(myTransform.rotation, Quaternion.LookRotation(wayPoint.GetDirection(myTransform)), (float)rotationSpeed * Time.deltaTime);
+				myTransform.eulerAngles = new Vector3(0f, myTransform.eulerAngles.y, 0f);
+			}
+		}
+	}
+
+	public virtual IEnumerator damageCall()
+	{
+		return new _0024damageCall_00241022(this).GetEnumerator();
+	}
+
+	public virtual IEnumerator onOffTimer()
+	{
+		return new _0024onOffTimer_00241025(this).GetEnumerator();
+	}
+
+	public virtual bool CanSeeTarget()
+	{
+		if (!(target != null))
+		{
+			goto IL_00d7;
+		}
+		int num;
+		if (!(Vector3.Distance(target.position, myTransform.position) <= (float)chaseRange))
+		{
+			num = 0;
+		}
+		else
+		{
+			RaycastHit hitInfo = default(RaycastHit);
+			if (!Physics.Linecast(myTransform.position, new Vector3(target.position.x, myTransform.position.y, target.position.z), out hitInfo))
+			{
+				goto IL_00d7;
+			}
+			num = ((!(hitInfo.collider.gameObject.tag != "Player")) ? 1 : 0);
+		}
+		goto IL_00de;
+		IL_00de:
+		return (byte)num != 0;
+		IL_00d7:
+		num = 0;
+		goto IL_00de;
+	}
+
+	public virtual void OnDrawGizmosSelected()
+	{
+		Gizmos.color = Color.yellow;
+		Gizmos.DrawWireSphere(base.transform.position, attackRange);
+		Gizmos.color = Color.red;
+		Gizmos.DrawWireSphere(base.transform.position, chaseRange);
+		Gizmos.color = Color.green;
+		Gizmos.DrawWireSphere(base.transform.position, giveUpRange);
+	}
+
+	public virtual IEnumerator exclamation()
+	{
+		return new _0024exclamation_00241028(this).GetEnumerator();
+	}
+
+	public virtual void Main()
+	{
+	}
+}
