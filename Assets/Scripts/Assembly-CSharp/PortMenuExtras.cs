@@ -13,6 +13,15 @@ public class PortMenuExtras : MonoBehaviour
 		}
 	}
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+	private static void EnsureSaveFile()
+	{
+		if (!ES2.Exists("file.es"))
+		{
+			ES2.Save(0, "file.es?tag=init");
+		}
+	}
+
 	private void Awake()
 	{
 		if (instance != null && instance != this)

@@ -176,7 +176,7 @@ public class SaveTool : MonoBehaviour
 	{
 		try
 		{
-			return ES2.Exists("save.txt");
+			return ES2.Exists("file.es?encrypt=true&password=enMoney");
 		}
 		catch
 		{

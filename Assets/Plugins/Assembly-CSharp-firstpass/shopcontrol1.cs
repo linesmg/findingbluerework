@@ -5,6 +5,8 @@ using UnityEngine;
 
 public class shopcontrol1 : MonoBehaviour
 {
+	private const string SaveUrl = "file.es?encrypt=true&password=enMoney";
+
 	public levelcontrol1 levelSC;
 
 	public SoundController2 scScript;
@@ -300,11 +302,15 @@ public class shopcontrol1 : MonoBehaviour
 		alreadyC = PreviewLabs.PlayerPrefs.GetInt("already");
 		if (alreadyC == 0)
 		{
-			ES2.Save(100, "file.es?encrypt=true&password=enMoney");
+			ES2.Save(100, SaveUrl);
 			PreviewLabs.PlayerPrefs.SetInt("already", 1);
 			PreviewLabs.PlayerPrefs.Flush();
 		}
-		moneyC = ES2.Load<int>("file.es?encrypt=true&password=enMoney");
+		if (!ES2.Exists(SaveUrl))
+		{
+			ES2.Save(100, SaveUrl);
+		}
+		moneyC = ES2.Load<int>(SaveUrl);
 		stageKey = PreviewLabs.PlayerPrefs.GetInt("openall");
 		weapon0 = PreviewLabs.PlayerPrefs.GetInt("w0");
 		weapon1 = PreviewLabs.PlayerPrefs.GetInt("w1");
@@ -317,15 +323,15 @@ public class shopcontrol1 : MonoBehaviour
 		weapon8 = PreviewLabs.PlayerPrefs.GetInt("w8");
 		weapon9 = PreviewLabs.PlayerPrefs.GetInt("w9");
 		playerE = PreviewLabs.PlayerPrefs.GetInt("energy");
-		buymoney1.AddInputDelegate(Inputcheck1);
-		buymoney2.AddInputDelegate(Inputcheck2);
-		buymoney3.AddInputDelegate(Inputcheck3);
-		backbutton.AddInputDelegate(IClevel);
+		if (buymoney1 != null) buymoney1.AddInputDelegate(Inputcheck1);
+		if (buymoney2 != null) buymoney2.AddInputDelegate(Inputcheck2);
+		if (buymoney3 != null) buymoney3.AddInputDelegate(Inputcheck3);
+		if (backbutton != null) backbutton.AddInputDelegate(IClevel);
 	}
 
 	private void Update()
 	{
-		moneyC = ES2.Load<int>("file.es?encrypt=true&password=enMoney");
+		moneyC = ES2.Exists(SaveUrl) ? ES2.Load<int>(SaveUrl) : 0;
 		txt.Text = string.Empty + moneyC;
 		txt2.Text = string.Empty + moneyC;
 	}
