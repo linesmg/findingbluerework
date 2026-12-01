@@ -10,9 +10,21 @@ public class LevelSelectUI : MonoBehaviour
     public GameObject stagesPanel;
     public TMP_Text levelTitleText;
 
+    [Header("Главное меню и другие панели")]
+    public GameObject mainMenuPanel;      // Ссылка на главное меню
+    public GameObject shopPanel;          // Ссылка на магазин
+    public GameObject optionsPanel;       // Ссылка на настройки
+    public GameObject multiplayerPanel;   // Ссылка на новую панель Multiplayer
+
     [Header("Кнопки в LevelSelectPanel")]
     public Button tutorialButton;
     public Button[] levelButtons; // 11 кнопок (LevelBtn_1 .. LevelBtn_11)
+    public Button multiplayerButton; // Новая кнопка Multiplayer
+
+    [Header("Кнопки возврата (Back) для панелей")]
+    public Button shopBackButton;
+    public Button optionsBackButton;
+    public Button multiplayerBackButton; // Новая кнопка Back для Multiplayer
 
     [Header("Кнопки в StagesPanel")]
     public Button[] stageButtons; // 6 кнопок (StageBtn_1 .. StageBtn_6)
@@ -22,6 +34,50 @@ public class LevelSelectUI : MonoBehaviour
 
     private void Start()
     {
+        // --- Настройка панелей ---
+        if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
+        if (shopPanel != null) shopPanel.SetActive(false);
+        if (optionsPanel != null) optionsPanel.SetActive(false);
+
+        // --- Привязка кнопки открытия Multiplayer ---
+        if (multiplayerButton != null)
+        {
+            multiplayerButton.onClick.AddListener(() =>
+            {
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+                if (multiplayerPanel != null) multiplayerPanel.SetActive(true);
+            });
+        }
+
+        // --- Настройка кнопок Back для каждой панели ---
+        if (multiplayerBackButton != null)
+        {
+            multiplayerBackButton.onClick.AddListener(() =>
+            {
+                if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+            });
+        }
+
+        if (shopBackButton != null)
+        {
+            shopBackButton.onClick.AddListener(() =>
+            {
+                if (shopPanel != null) shopPanel.SetActive(false);
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+            });
+        }
+
+        if (optionsBackButton != null)
+        {
+            optionsBackButton.onClick.AddListener(() =>
+            {
+                if (optionsPanel != null) optionsPanel.SetActive(false);
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+            });
+        }
+
+        // --- Настройка LevelSelect ---
         if (tutorialButton != null)
             tutorialButton.onClick.AddListener(() => SceneManager.LoadScene("instruction"));
 
@@ -133,19 +189,12 @@ public class LevelSelectUI : MonoBehaviour
     // ==========================================================
     public void UnlockAllProgress()
     {
-        // 1. Открываем все уровни
         PlayerPrefs.SetInt("MaxUnlockedLevel", 11);
-        
-        // 2. Открываем все этапы (6 штук) для каждого из 11 уровней
         for (int i = 1; i <= 11; i++)
         {
             PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 6);
         }
-        
-        // 3. Сохраняем изменения
         PlayerPrefs.Save();
-        
-        // 4. Мгновенно обновляем визуал (убираем замки на экране)
         RefreshLevelLocks();
     }
 }
