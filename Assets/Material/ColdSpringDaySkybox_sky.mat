@@ -2,47 +2,56 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!21 &2100000
 Material:
-  serializedVersion: 6
+  serializedVersion: 8
   m_ObjectHideFlags: 0
-  m_PrefabParentObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
   m_Name: ColdSpringDaySkybox_sky
-  m_Shader: {fileID: 4800000, guid: 3f46561aba5937c438a7a7555ece68b9, type: 3}
-  m_ShaderKeywords:
+  m_Shader: {fileID: 104, guid: 0000000000000000f000000000000000, type: 0}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-      _BackTex:
+    - _BackTex:
         m_Texture: {fileID: 2800000, guid: 8720169377d428f44a3eb633c1f80d66, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-      _DownTex:
+    - _DownTex:
         m_Texture: {fileID: 2800000, guid: 6cfe2b638dd34aa41aae1128606dd3ce, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-      _FrontTex:
+    - _FrontTex:
         m_Texture: {fileID: 2800000, guid: bed351113435bf242bb12bc2b1694bba, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-      _LeftTex:
+    - _LeftTex:
         m_Texture: {fileID: 2800000, guid: 840823b97cd87be43b7febe9c41da19e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-      _RightTex:
+    - _RightTex:
         m_Texture: {fileID: 2800000, guid: dc52c5452ed61cb4c93f2a7421632a17, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-      _UpTex:
+    - _UpTex:
         m_Texture: {fileID: 2800000, guid: 8737a555497145b47a30aaf8cd73ad12, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    m_Floats: {}
+    m_Ints: []
+    m_Floats:
+    - _Exposure: 1
+    - _Rotation: 0
     m_Colors:
-      _Color: {r: 1, g: 1, b: 1, a: 1}
-      _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5019608}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5019608}
+  m_BuildTextureStacks: []

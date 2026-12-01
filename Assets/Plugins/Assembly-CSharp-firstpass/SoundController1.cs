@@ -62,7 +62,7 @@ public class SoundController1 : MonoBehaviour
 		AudioSource src = gameObject.AddComponent<AudioSource>();
 		src.clip = clip;
 		src.loop = false;
-		src.volume = s2volume;
+		src.volume = s2volume * PlayerPrefs.GetFloat("SoundVolume", 1f);
 		src.rolloffMode = AudioRolloffMode.Linear;
 		src.maxDistance = 20f;
 		PortAudio.MakePositional(src);
@@ -102,7 +102,7 @@ public class SoundController1 : MonoBehaviour
 		if (playIn && soundAllowed && s1 != null && movedSpeed > 0.3f)
 		{
 			s1Source.pitch = (s1speed > 0f) ? s1speed : 1f;
-			s1Source.volume = s1volume;
+			s1Source.volume = s1volume * PlayerPrefs.GetFloat("SoundVolume", 1f);
 		}
 		else
 		{

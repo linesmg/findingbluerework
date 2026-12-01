@@ -254,7 +254,7 @@ public class HeliWeapon : MonoBehaviour
 							_0024position_0024586 = _0024self__0024595.transform.parent.position;
 							if (Physics.Raycast(_0024position_0024586, _0024direction_0024584, out _0024hit_0024585, _0024self__0024595.range, _0024self__0024595.layerMask.value))
 							{
-								_0024contact_0024587 = _0024hit_0024585.point;
+								_0024contact_0024587 = _0024hit_0024585.point + _0024hit_0024585.normal * 0.015f;
 								_0024rotation_0024588 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024585.normal);
 								if ((bool)_0024hit_0024585.rigidbody)
 								{

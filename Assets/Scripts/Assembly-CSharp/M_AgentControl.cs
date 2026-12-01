@@ -123,8 +123,9 @@ public class M_AgentControl : MonoBehaviour
 		Vector3 movement = new Vector3(Input.GetAxis("Horizontal"), 0f, Input.GetAxis("Vertical"));
 		MoveCharacter(movement);
 		motor.inputJump = Input.GetButton("Jump");
-		float xRot = Input.GetAxis("Mouse X") * sensitivityX;
-		float yRot = Input.GetAxis("Mouse Y") * sensitivityY;
+		float mouseSens = PortSettings.MouseSensitivity;
+		float xRot = Input.GetAxis("Mouse X") * sensitivityX * mouseSens;
+		float yRot = Input.GetAxis("Mouse Y") * sensitivityY * mouseSens;
 		CameraControls(xRot, yRot);
 		if (Input.GetMouseButtonDown(0))
 		{

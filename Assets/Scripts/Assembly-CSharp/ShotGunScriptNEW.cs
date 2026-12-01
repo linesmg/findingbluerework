@@ -382,6 +382,8 @@ public class ShotGunScriptNEW : MonoBehaviour
 
 	private bool aiming;
 
+	private Quaternion startLocalRotation;
+
 	private Vector3 curVect;
 
 	public float aimSpeed;
@@ -447,6 +449,7 @@ public class ShotGunScriptNEW : MonoBehaviour
 
 	public virtual void Awake()
 	{
+		startLocalRotation = base.transform.localRotation;
 		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
 		item = (itemStatus)GameObject.Find("02ItemStatus").GetComponent("itemStatus");
 		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
@@ -470,7 +473,7 @@ public class ShotGunScriptNEW : MonoBehaviour
 			{
 				FireShotgun();
 			}
-			if (Input.GetButtonDown("Reload"))
+			if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
 			{
 				StartCoroutine(Reload());
 			}
@@ -571,16 +574,6 @@ public class ShotGunScriptNEW : MonoBehaviour
 		}
 		GUI.skin = mySkin;
 		GUIStyle gUIStyle = mySkin.customStyles[0];
-		if (crosshair != null)
-		{
-			int num = crosshair.width / 2;
-			int num2 = crosshair.height / 2;
-			Rect position = new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2);
-			if (!aiming)
-			{
-				GUI.DrawTexture(position, crosshair);
-			}
-		}
 	}
 
 	public virtual void FireShotgun()
@@ -635,9 +628,28 @@ public class ShotGunScriptNEW : MonoBehaviour
 		return new _0024DrawWeapon_0024657(this).GetEnumerator();
 	}
 
+	public virtual void OnDisable()
+	{
+		StopAllCoroutines();
+		ResetWeaponState();
+	}
+
+	private void ResetWeaponState()
+	{
+		selected = false;
+		reloading = false;
+		draw = false;
+		aiming = false;
+		nextFireTime = 0f;
+		base.transform.localPosition = hipPosition;
+		base.transform.localRotation = startLocalRotation;
+	}
+
 	public virtual void Deselect()
 	{
 		selected = false;
+		StopAllCoroutines();
+		ResetWeaponState();
 		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
 		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
 		base.transform.localPosition = hipPosition;

@@ -254,7 +254,7 @@ public class WeaponScript2 : MonoBehaviour
 							_0024position_0024696 = _0024self__0024705.transform.parent.position;
 							if (Physics.Raycast(_0024position_0024696, _0024direction_0024694, out _0024hit_0024695, _0024self__0024705.range, _0024self__0024705.layerMask.value))
 							{
-								_0024contact_0024697 = _0024hit_0024695.point;
+								_0024contact_0024697 = _0024hit_0024695.point + _0024hit_0024695.normal * 0.015f;
 								_0024rotation_0024698 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024695.normal);
 								if ((bool)_0024hit_0024695.rigidbody)
 								{
@@ -767,6 +767,8 @@ public class WeaponScript2 : MonoBehaviour
 
 	private bool aiming;
 
+	private Quaternion startLocalRotation;
+
 	private Vector3 curVect;
 
 	public float aimSpeed;
@@ -887,6 +889,7 @@ public class WeaponScript2 : MonoBehaviour
 
 	public virtual void Start()
 	{
+		startLocalRotation = base.transform.localRotation;
 		weaponCamera = GameObject.FindWithTag("WeaponCamera");
 		mainCamera = GameObject.FindWithTag("MainCamera");
 		player = GameObject.FindWithTag("Player");
@@ -952,7 +955,7 @@ public class WeaponScript2 : MonoBehaviour
 					isFiring = true;
 				}
 			}
-			if (Input.GetButtonDown("Reload"))
+			if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
 			{
 				StartCoroutine(Reload());
 			}
@@ -1094,32 +1097,6 @@ public class WeaponScript2 : MonoBehaviour
 		if (secondMode == fireMode.launcher || firstMode == fireMode.launcher)
 		{
 		}
-		if (crosshairFirstModeHorizontal != null && currentMode != fireMode.launcher)
-		{
-			int width = crosshairFirstModeHorizontal.width;
-			int height = crosshairFirstModeHorizontal.height;
-			Rect position = new Rect((float)((Screen.width + width) / 2) + triggerTime * adjustMaxCroshairSize, (Screen.height - height) / 2, width, height);
-			Rect position2 = new Rect((Screen.width - width) / 2, (float)((Screen.height + height) / 2) + triggerTime * adjustMaxCroshairSize, width, height);
-			Rect position3 = new Rect((float)((Screen.width - width) / 2) - triggerTime * adjustMaxCroshairSize - (float)width, (Screen.height - height) / 2, width, height);
-			Rect position4 = new Rect((Screen.width - width) / 2, (float)((Screen.height - height) / 2) - triggerTime * adjustMaxCroshairSize - (float)height, width, height);
-			if (!aiming)
-			{
-				GUI.DrawTexture(position, crosshairFirstModeHorizontal);
-				GUI.DrawTexture(position2, crosshairFirstModeVertical);
-				GUI.DrawTexture(position3, crosshairFirstModeHorizontal);
-				GUI.DrawTexture(position4, crosshairFirstModeVertical);
-			}
-		}
-		if (crosshairSecondMode != null && currentMode == fireMode.launcher)
-		{
-			int num = crosshairSecondMode.width / 2;
-			int num2 = crosshairSecondMode.height / 2;
-			Rect position5 = new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2);
-			if (!aiming)
-			{
-				GUI.DrawTexture(position5, crosshairSecondMode);
-			}
-		}
 	}
 
 	public virtual IEnumerator FirstFireMode()
@@ -1250,9 +1227,33 @@ public class WeaponScript2 : MonoBehaviour
 		return new _0024DrawWeapon_0024720(this).GetEnumerator();
 	}
 
+	public virtual void OnDisable()
+	{
+		StopAllCoroutines();
+		ResetWeaponState();
+	}
+
+	private void ResetWeaponState()
+	{
+		selected = false;
+		reloading = false;
+		draw = false;
+		playing = false;
+		bursting = false;
+		isFiring = false;
+		aiming = false;
+		launcjerReload = false;
+		canSwicthMode = true;
+		nextFireTime = 0f;
+		base.transform.localPosition = hipPosition;
+		base.transform.localRotation = startLocalRotation;
+	}
+
 	public virtual void Deselect()
 	{
 		selected = false;
+		StopAllCoroutines();
+		ResetWeaponState();
 		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
 		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
 		base.transform.localPosition = hipPosition;

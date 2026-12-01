@@ -79,7 +79,7 @@ public class Btn_RotatePlayer : MonoBehaviour
 		{
 			rotatePlayerBtn.rotatePlayerDivider5 = 0.6f;
 		}
-		if (isComputerControlled)
+		if (isComputerControlled && !ScoreManager.EscPaused)
 		{
 			float num = PortSettings.MouseSensitivity * ((!ebtn.turnedoff) ? 1f : 0.4f);
 			float x = Input.GetAxis("Mouse X") * rotatePlayerBtn.mouseSensitivityX * num;

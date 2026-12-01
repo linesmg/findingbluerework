@@ -348,10 +348,19 @@ public class RigidController : MonoBehaviour
 		if (!grounded)
 		{
 			PlayAnimSafe(fallAnimGO, "Fall", QueueMode.PlayNow, 0.3f);
-			float magnitude = collision.relativeVelocity.magnitude;
-			if (!(magnitude <= 25f) && runSpeed != 50f)
+			bool isLanding = false;
+			ContactPoint[] contacts = collision.contacts;
+			for (int i = 0; i < contacts.Length; i++)
 			{
-				float num = magnitude * (float)fallDamageMultiplier;
+				if (contacts[i].normal.y > 0.5f)
+				{
+					isLanding = true;
+				}
+			}
+			float fallSpeed = 0f - collision.relativeVelocity.y;
+			if (isLanding && !(fallSpeed <= 25f) && runSpeed != 50f)
+			{
+				float num = fallSpeed * (float)fallDamageMultiplier;
 				Debug.Log("FallDamage" + num);
 				SendMessage("PlayerDamage", num, SendMessageOptions.DontRequireReceiver);
 			}

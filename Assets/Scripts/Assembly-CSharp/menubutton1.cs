@@ -56,8 +56,8 @@ public class menubutton1 : MonoBehaviour
 		toggleBtn2.AddInputDelegate(ToggleDelegate2);
 		soundOn = PreviewLabs.PlayerPrefs.GetInt("soundOn");
 		musicOn = PreviewLabs.PlayerPrefs.GetInt("musicOn");
-		Debug.Log("soundON=" + soundOn);
-		Debug.Log("musicON=" + musicOn);
+		//Debug.Log("soundON=" + soundOn);
+		//Debug.Log("musicON=" + musicOn);
 		if (soundOn == 1)
 		{
 			toggleBtn1.SetToggleState(1);

@@ -4,6 +4,8 @@ public class PortMenuExtras : MonoBehaviour
 {
 	private static PortMenuExtras instance;
 
+	public static bool DebugForceMobileUI;
+
 	[RuntimeInitializeOnLoadMethod]
 	private static void Spawn()
 	{
@@ -53,6 +55,49 @@ public class PortMenuExtras : MonoBehaviour
 		GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
 		DisableSocialButtons(allObjects);
 		DisableShopRealMoneyButtons(allObjects);
+		ApplyMobileUI();
+	}
+
+	public static void ToggleDebugMobileUI()
+	{
+		DebugForceMobileUI = !DebugForceMobileUI;
+		if (instance != null)
+		{
+			instance.ApplyMobileUI();
+		}
+	}
+
+	private void ApplyMobileUI()
+	{
+		bool show = Application.isMobilePlatform || DebugForceMobileUI;
+		MonoBehaviour[] behaviours = Object.FindObjectsOfType<MonoBehaviour>();
+		for (int i = 0; i < behaviours.Length; i++)
+		{
+			MonoBehaviour mb = behaviours[i];
+			if (mb == null || !mb.GetType().Name.StartsWith("Btn_"))
+			{
+				continue;
+			}
+			SetRenderersVisible(mb.gameObject, show);
+		}
+
+		VCAnalogJoystickBase[] joysticks = Object.FindObjectsOfType<VCAnalogJoystickBase>();
+		for (int i = 0; i < joysticks.Length; i++)
+		{
+			if (joysticks[i] != null)
+			{
+				SetRenderersVisible(joysticks[i].gameObject, show);
+			}
+		}
+	}
+
+	private static void SetRenderersVisible(GameObject go, bool visible)
+	{
+		Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+		for (int i = 0; i < renderers.Length; i++)
+		{
+			renderers[i].enabled = visible;
+		}
 	}
 
 	private static void DisableSocialButtons(GameObject[] allObjects)
@@ -172,3 +217,4 @@ public class PortMenuExtras : MonoBehaviour
 		return s.Substring(0, start) + value + s.Substring(end);
 	}
 }
+

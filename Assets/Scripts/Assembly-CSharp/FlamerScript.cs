@@ -57,7 +57,7 @@ public class FlamerScript : MonoBehaviour
 					_0024position_0024542 = _0024self__0024551.transform.parent.position;
 					if (Physics.Raycast(_0024position_0024542, _0024direction_0024540, out _0024hit_0024541, _0024self__0024551.range, _0024self__0024551.layerMask.value))
 					{
-						_0024contact_0024543 = _0024hit_0024541.point;
+						_0024contact_0024543 = _0024hit_0024541.point + _0024hit_0024541.normal * 0.015f;
 						_0024rotation_0024544 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024541.normal);
 						if ((bool)_0024hit_0024541.rigidbody && _0024hit_0024541.transform.tag != "Player")
 						{

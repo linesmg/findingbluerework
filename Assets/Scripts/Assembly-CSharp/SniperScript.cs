@@ -58,7 +58,7 @@ public class SniperScript : MonoBehaviour
 							_0024position_0024663 = _0024self__0024672.transform.parent.position;
 							if (Physics.Raycast(_0024position_0024663, _0024direction_0024661, out _0024hit_0024662, _0024self__0024672.range, _0024self__0024672.layerMask.value))
 							{
-								_0024contact_0024664 = _0024hit_0024662.point;
+								_0024contact_0024664 = _0024hit_0024662.point + _0024hit_0024662.normal * 0.015f;
 								_0024rotation_0024665 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024662.normal);
 								if ((bool)_0024hit_0024662.rigidbody && _0024hit_0024662.transform.tag != "Player")
 								{
@@ -401,6 +401,8 @@ public class SniperScript : MonoBehaviour
 
 	public Vector3 hipPosition;
 
+	private Quaternion startLocalRotation;
+
 	public Vector3 aimPosition;
 
 	private bool aiming;
@@ -468,7 +470,7 @@ public class SniperScript : MonoBehaviour
 	{
 		Mode = FireMode.semi;
 		damage = 50;
-		bulletsPerMag = 50;
+		bulletsPerMag = 5;
 		magazines = 5;
 		reloadTime = 2;
 		drawTime = 1f;
@@ -496,6 +498,7 @@ public class SniperScript : MonoBehaviour
 		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
 		item = (itemStatus)GameObject.Find("02ItemStatus").GetComponent("itemStatus");
 		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
+		startLocalRotation = base.transform.localRotation;
 	}
 
 	public virtual void Start()
@@ -534,7 +537,7 @@ public class SniperScript : MonoBehaviour
 				isFiring = true;
 			}
 		}
-		if (Input.GetButtonDown("Reload"))
+		if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
 		{
 			StartCoroutine(Reload());
 		}
@@ -773,7 +776,9 @@ public class SniperScript : MonoBehaviour
 		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
 		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
 		inScope = false;
+		aiming = false;
 		base.transform.localPosition = hipPosition;
+		base.transform.localRotation = startLocalRotation;
 		Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
 		int i = 0;
 		Component[] array = componentsInChildren;

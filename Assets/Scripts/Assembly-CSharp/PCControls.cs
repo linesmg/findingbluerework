@@ -85,9 +85,9 @@ public class PCControls : MonoBehaviour
 			SetCursorLocked(true);
 			return;
 		}
-		bool flag = Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.LeftControl);
-		bool keyHeld = Input.GetMouseButton(0) || Input.GetKey(KeyCode.LeftControl);
-		bool flag2 = paused || Input.GetKey(KeyCode.LeftAlt) || Time.timeScale == 0f;
+		bool flag = Input.GetMouseButtonDown(0);
+		bool keyHeld = Input.GetMouseButton(0);
+		bool flag2 = paused || Input.GetKey(KeyCode.LeftAlt) || Time.timeScale == 0f || ScoreManager.EscPaused;
 		if (!flag2)
 		{
 			if (flag)

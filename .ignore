@@ -1,0 +1,24 @@
+*.unity
+*.meta
+*.prefab
+*.asset
+*.mat
+*.anim
+*.controller
+*.fbx
+*.obj
+*.png
+*.jpg
+*.wav
+*.mp3
+Assets/Plugins/
+Assets/Standard Assets/
+Assets/Easy Save 2/
+Assets/iTween/
+Assets/PlayMaker/
+Library/
+Temp/
+Logs/
+Obj/
+Build/
+Builds/

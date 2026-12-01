@@ -51,7 +51,7 @@ public class SoundController2 : MonoBehaviour
 		gameObject.AddComponent(typeof(AudioSource));
 		gameObject.GetComponent<AudioSource>().clip = clip;
 		gameObject.GetComponent<AudioSource>().loop = false;
-		gameObject.GetComponent<AudioSource>().volume = s2volume;
+		gameObject.GetComponent<AudioSource>().volume = s2volume * PlayerPrefs.GetFloat("SoundVolume", 1f);
 		return gameObject.GetComponent<AudioSource>();
 	}
 
@@ -67,12 +67,12 @@ public class SoundController2 : MonoBehaviour
 		if (playIn)
 		{
 			s1Source.pitch = s1speed;
-			s1Source.volume = s1volume;
+			s1Source.volume = s1volume * PlayerPrefs.GetFloat("MusicVolume", 1f);
 		}
 		else
 		{
 			s1Source.volume = 0f;
 		}
-		s2Source.volume = s2volume;
+		s2Source.volume = s2volume * PlayerPrefs.GetFloat("SoundVolume", 1f);
 	}
 }

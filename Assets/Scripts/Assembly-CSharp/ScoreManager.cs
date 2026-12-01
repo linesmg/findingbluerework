@@ -151,6 +151,8 @@ public class ScoreManager : MonoBehaviour
 		}
 	}
 
+	public static bool EscPaused;
+
 	public bool onOff;
 
 	public object leveltest;
@@ -251,6 +253,10 @@ public class ScoreManager : MonoBehaviour
 
 	public virtual void Update()
 	{
+		if (Input.GetKeyDown(KeyCode.Escape) && (EscPaused || !onOff))
+		{
+			SetEscPause(!EscPaused);
+		}
 		txt2.Text = string.Empty + currentCount + "/" + pointsToNextRank;
 		if (pointcount)
 		{
@@ -276,6 +282,22 @@ public class ScoreManager : MonoBehaviour
 		}
 	}
 
+	public static void SetEscPause(bool pause)
+	{
+		EscPaused = pause;
+		Time.timeScale = pause ? 0f : 1f;
+		Cursor.lockState = pause ? CursorLockMode.None : CursorLockMode.Locked;
+		Cursor.visible = pause;
+	}
+
+	public virtual void OnDestroy()
+	{
+		if (EscPaused)
+		{
+			SetEscPause(false);
+		}
+	}
+
 	public virtual void addScore(int value)
 	{
 		fieldScore += value;
@@ -291,6 +313,7 @@ public class ScoreManager : MonoBehaviour
 			return;
 		}
 		onOff = true;
+		LevelSelectUI.CompleteCurrentStage();
 		SaveScript.eventOn = true;
 		finishiTime = Time.time;
 		spentTime = finishiTime - startTime - pauseSpent;
@@ -307,17 +330,26 @@ public class ScoreManager : MonoBehaviour
 			timeScore = 1000;
 		}
 		currentScore = timeScore + fieldScore;
-		wintable.transform.position = new Vector3(0f, -486f, -10f);
+		if (wintable != null)
+		{
+			wintable.transform.position = new Vector3(0f, -486f, -10f);
+		}
 		SoundController1 soundController = null;
 		soundController = (SoundController1)base.gameObject.GetComponent("SoundController1");
-		soundController.playIn = false;
-		if (SaveScript.musicOn == 0)
+		if (soundController != null)
 		{
-			soundController.s2Source.Play();
+			soundController.playIn = false;
+			if (SaveScript.musicOn == 0 && soundController.s2Source != null)
+			{
+				soundController.s2Source.Play();
+			}
 		}
 		try
 		{
-			ttp.pauseControllers.ActivatePauseProtocol();
+			if (ttp != null && ttp.pauseControllers != null)
+			{
+				ttp.pauseControllers.ActivatePauseProtocol();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -333,8 +365,14 @@ public class ScoreManager : MonoBehaviour
 			GameObject gameObject3 = UnityEngine.Object.Instantiate(star1, star3po.position, base.transform.rotation);
 			if (hiscoreC < 2000)
 			{
-				ttp.getTen();
-				goldGet.Hide(false);
+				if (ttp != null)
+				{
+					ttp.getTen();
+				}
+				if (goldGet != null)
+				{
+					goldGet.Hide(false);
+				}
 			}
 		}
 		if (currentScore > 1000 && currentScore <= 2000)
@@ -369,8 +407,14 @@ public class ScoreManager : MonoBehaviour
 	public virtual void pausePopupOff()
 	{
 		SaveScript.eventOn = false;
-		pausetable.transform.position = new Vector3(-26f, -2000f, 0f);
-		ttp.pauseControllers.DeactivatePauseProtocol();
+		if (pausetable != null)
+		{
+			pausetable.transform.position = new Vector3(-26f, -2000f, 0f);
+		}
+		if (ttp != null && ttp.pauseControllers != null)
+		{
+			ttp.pauseControllers.DeactivatePauseProtocol();
+		}
 		onOff = false;
 		pauseFinishTime = Time.time;
 		pauseSpent += pauseFinishTime - pauseStartTime;
