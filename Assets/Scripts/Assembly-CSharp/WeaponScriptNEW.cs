@@ -697,702 +697,492 @@ public class WeaponScriptNEW : MonoBehaviour
 		}
 	}
 
-	[HideInInspector]
-	public int weaponNo;
-
-	public fireMode currentMode;
-
-	public fireMode firstMode;
-
-	public fireMode secondMode;
-
-	public Ammo ammoMode;
-
-	public bool canReloadLauncher;
-
-	public AudioClip soundDraw;
-
-	public AudioClip soundFire;
-
-	public AudioClip soundReload;
-
-	public AudioClip soundEmpty;
-
-	public AudioClip switchModeSound;
-
-	public GameObject weaponAnim;
-
-	public GameObject Concrete;
-
-	public GameObject Wood;
-
-	public GameObject Metal;
-
-	public GameObject Dirt;
-
-	public GameObject Blood;
-
-	public GameObject untagged;
-
-	public LayerMask layerMask;
-
-	public Renderer muzzleFlash;
-
-	public Light muzzleLight;
-
-	public int damage;
-
-	public int bulletsPerMag;
-
-	public int magazines;
-
-	private float fireRate;
-
-	public float fireRateFirstMode;
-
-	public float fireRateSecondMode;
-
-	public float reloadTime;
-
-	public float reloadAnimSpeed;
-
-	public float drawTime;
-
-	public float range;
-
-	public float force;
-
-	private float baseInaccuracy;
-
-	public float baseInaccuracyAIM;
-
-	public float baseInaccuracyHIP;
-
-	public float inaccuracyIncreaseOverTime;
-
-	public float inaccuracyDecreaseOverTime;
-
-	private float maximumInaccuracy;
-
-	public float maxInaccuracyHIP;
-
-	public float maxInaccuracyAIM;
-
-	private float triggerTime;
-
-	public Vector3 hipPosition;
-
-	public Vector3 aimPosition;
-
-	private bool aiming;
-
-	private Vector3 curVect;
-
-	public float aimSpeed;
-
-	public float zoomSpeed;
-
-	public int FOV;
-
-	public int bulletsLeft;
-
-	private int m_LastFrameShot;
-
-	private float nextFireTime;
-
-	[HideInInspector]
-	public bool reloading;
-
-	private bool draw;
-
-	private GameObject weaponCamera;
-
-	private GameObject mainCamera;
-
-	private bool playing;
-
-	[HideInInspector]
-	public bool selected;
-
-	private GameObject player;
-
-	private bool isFiring;
-
-	private bool bursting;
-
-	public int shotsPerBurst;
-
-	public float burstTime;
-
-	public GUISkin mySkin;
-
-	public Rigidbody projectilePrefab;
-
-	public float projectSpeed;
-
-	public GameObject launchPosition;
-
-	public GameObject fireLauncherAnimGO;
-
-	public AudioClip soundReloadLauncher;
-
-	private bool launcjerReload;
-
-	public float launcherReloadTime;
-
-	public string reloadlauncher;
-
-	public GameObject rocket;
-
-	public Transform kickGO;
-
-	public float kickUpside;
-
-	public float kickSideways;
-
-	public Texture2D crosshairFirstModeHorizontal;
-
-	public Texture2D crosshairFirstModeVertical;
-
-	public Texture2D crosshairSecondMode;
-
-	private float adjustMaxCroshairSize;
-
-	private bool canSwicthMode;
-
-	public SpriteText txt;
-
-	private SaveTool stScript;
-
-	public itemStatus item;
-
-	public EZButtoncs mbt;
-
-	public Transform target;
-
-	private Quaternion startLocalRotation;
-
-	private Quaternion kickStartLocalRotation;
-
-	public WeaponScriptNEW()
-	{
-		currentMode = fireMode.semi;
-		firstMode = fireMode.semi;
-		secondMode = fireMode.launcher;
-		ammoMode = Ammo.Magazines;
-		damage = 50;
-		bulletsPerMag = 50;
-		magazines = 5;
-		fireRate = 0.1f;
-		fireRateFirstMode = 0.1f;
-		fireRateSecondMode = 0.1f;
-		reloadTime = 3f;
-		reloadAnimSpeed = 1.2f;
-		drawTime = 1.5f;
-		range = 250f;
-		force = 200f;
-		baseInaccuracyAIM = 0.005f;
-		baseInaccuracyHIP = 1.5f;
-		inaccuracyIncreaseOverTime = 0.2f;
-		inaccuracyDecreaseOverTime = 0.5f;
-		maxInaccuracyHIP = 5f;
-		maxInaccuracyAIM = 1f;
-		triggerTime = 0.05f;
-		aimSpeed = 0.25f;
-		zoomSpeed = 0.5f;
-		FOV = 40;
-		m_LastFrameShot = -10;
-		shotsPerBurst = 3;
-		burstTime = 0.07f;
-		projectSpeed = 30f;
-		launcherReloadTime = 2f;
-		reloadlauncher = "reloadlauncher";
-		kickUpside = 0.5f;
-		kickSideways = 0.5f;
-		adjustMaxCroshairSize = 6f;
-		canSwicthMode = true;
-	}
-
-	public virtual void Awake()
-	{
-		target = GameObject.FindWithTag("Player").transform;
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-		item = (itemStatus)GameObject.Find("02ItemStatus").GetComponent("itemStatus");
-		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-		startLocalRotation = base.transform.localRotation;
-		kickStartLocalRotation = (kickGO != null) ? kickGO.localRotation : Quaternion.identity;
-	}
-
-	public virtual void OnEnable()
-	{
-		StopAllCoroutines();
-		ResetWeaponState();
-	}
-
-	public virtual void OnDisable()
-	{
-		StopAllCoroutines();
-		ResetWeaponState();
-	}
-
-	private void ResetWeaponState()
-	{
-		selected = false;
-		reloading = false;
-		draw = false;
-		playing = false;
-		bursting = false;
-		isFiring = false;
-		aiming = false;
-		launcjerReload = false;
-		canSwicthMode = true;
-		nextFireTime = 0f;
-		if (!Application.isPlaying)
-		{
-			return;
-		}
-		base.transform.localPosition = hipPosition;
-		base.transform.localRotation = startLocalRotation;
-		if (kickGO != null)
-		{
-			kickGO.localRotation = kickStartLocalRotation;
-		}
-		if (weaponAnim != null)
-		{
-			Animation anim = weaponAnim.GetComponent<Animation>();
-			if (anim != null)
-			{
-				anim.Stop();
-			}
-		}
-		if (mainCamera != null)
-		{
-			mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		}
-		if (weaponCamera != null)
-		{
-			weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-		}
-	}
-
-	public virtual void Start()
-	{
-		weaponCamera = GameObject.FindWithTag("WeaponCamera");
-		mainCamera = GameObject.FindWithTag("MainCamera");
-		player = GameObject.FindWithTag("Player");
-		muzzleFlash.enabled = false;
-		muzzleLight.enabled = false;
-		bulletsLeft = bulletsPerMag;
-		currentMode = firstMode;
-		fireRate = fireRateFirstMode;
-		aiming = false;
-		if (ammoMode == Ammo.Bullets)
-		{
-			magazines *= bulletsPerMag;
-		}
-	}
-
-	public virtual void Update()
-	{
-		if (firstMode == fireMode.launcher)
-		{
-			txt.Text = string.Empty + item.a5;
-		}
-		else
-		{
-			txt.Text = string.Empty + item.a1;
-		}
-		if (selected)
-		{
-			if (mbt.btpress)
-			{
-				if (currentMode == fireMode.semi)
-				{
-					fireSemi();
-				}
-				if (currentMode == fireMode.launcher)
-				{
-					fireLauncher();
-				}
-				if (currentMode == fireMode.burst)
-				{
-					StartCoroutine(fireBurst());
-				}
-				if (item.a1 > 0)
-				{
-					isFiring = true;
-				}
-			}
-			if (mbt.btactive && currentMode == fireMode.auto)
-			{
-				fireSemi();
-				if (item.a1 > 0)
-				{
-					isFiring = true;
-				}
-			}
-			if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
-			{
-				StartCoroutine(Reload());
-			}
-		}
-		if (mbt.turnedoff1 && !Input.GetButton("Run") && !reloading)
-		{
-			if (!aiming)
-			{
-				aiming = true;
-				curVect = aimPosition - base.transform.localPosition;
-			}
-			if (base.transform.localPosition != aimPosition && aiming)
-			{
-				if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, aimPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
-				{
-					base.transform.localPosition = aimPosition;
-				}
-				else
-				{
-					base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
-				}
-			}
-		}
-		else
-		{
-			if (aiming)
-			{
-				aiming = false;
-				curVect = hipPosition - base.transform.localPosition;
-			}
-			if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, hipPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
-			{
-				base.transform.localPosition = hipPosition;
-			}
-			else
-			{
-				base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
-			}
-		}
-		if (aiming)
-		{
-			maximumInaccuracy = maxInaccuracyAIM;
-			baseInaccuracy = baseInaccuracyAIM;
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView - (float)FOV * Time.deltaTime / zoomSpeed;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView >= (float)FOV))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = FOV;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView - 40f * Time.deltaTime / zoomSpeed;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView >= 40f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 40f;
-			}
-		}
-		else
-		{
-			maximumInaccuracy = maxInaccuracyHIP;
-			baseInaccuracy = baseInaccuracyHIP;
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView + 60f * Time.deltaTime / 0.5f;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView <= 60f))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView + 50f * Time.deltaTime / 0.5f;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView <= 50f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-			}
-		}
-		if (!(player.GetComponent<Rigidbody>().velocity.magnitude <= 3f))
-		{
-			triggerTime += inaccuracyDecreaseOverTime;
-		}
-		if (isFiring)
-		{
-			triggerTime += inaccuracyIncreaseOverTime;
-		}
-		else if (!(player.GetComponent<Rigidbody>().velocity.magnitude >= 3f))
-		{
-			triggerTime -= inaccuracyDecreaseOverTime;
-		}
-		if (!(triggerTime < maximumInaccuracy))
-		{
-			triggerTime = maximumInaccuracy;
-		}
-		if (!(triggerTime > baseInaccuracy))
-		{
-			triggerTime = baseInaccuracy;
-		}
-		if (!(nextFireTime <= Time.time))
-		{
-			isFiring = false;
-		}
-		if (Input.GetButtonDown("switchFireMode") && secondMode != fireMode.none && canSwicthMode)
-		{
-			if (currentMode != firstMode)
-			{
-				StartCoroutine(FirstFireMode());
-			}
-			else
-			{
-				StartCoroutine(SecondFireMode());
-			}
-		}
-	}
-
-	public virtual void LateUpdate()
-	{
-		if (m_LastFrameShot == Time.frameCount)
-		{
-			muzzleFlash.transform.localRotation = Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward);
-			muzzleFlash.enabled = true;
-			muzzleLight.enabled = true;
-		}
-		else
-		{
-			muzzleFlash.enabled = false;
-			muzzleLight.enabled = false;
-		}
-	}
-
-	public virtual void OnGUI()
-	{
-		if (!selected)
-		{
-			return;
-		}
-		GUI.skin = mySkin;
-		GUIStyle gUIStyle = mySkin.customStyles[0];
-		if (ammoMode != Ammo.Magazines || (firstMode != fireMode.none && firstMode != fireMode.launcher) || secondMode == fireMode.none || secondMode != fireMode.launcher)
-		{
-		}
-		if (ammoMode != Ammo.Bullets || (firstMode != fireMode.none && firstMode != fireMode.launcher) || secondMode == fireMode.none || secondMode != fireMode.launcher)
-		{
-		}
-		if (firstMode != fireMode.none || secondMode != fireMode.none)
-		{
-		}
-		if (secondMode == fireMode.launcher || firstMode == fireMode.launcher)
-		{
-		}
-	}
-
-	public virtual IEnumerator FirstFireMode()
-	{
-		return new _0024FirstFireMode_0024723(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator SecondFireMode()
-	{
-		return new _0024SecondFireMode_0024726(this).GetEnumerator();
-	}
-
-	public virtual void fireSemi()
-	{
-		if (item.weapon0 != 1 && (reloading || item.a1 <= 0))
-		{
-			if (item.a1 == 0)
-			{
-				StartCoroutine(OutOfAmmo());
-			}
-			return;
-		}
-		if (!(Time.time - fireRate <= nextFireTime))
-		{
-			nextFireTime = Time.time - Time.deltaTime;
-		}
-		while (nextFireTime < Time.time)
-		{
-			StartCoroutine(fireOneBullet());
-			nextFireTime = Time.time + fireRate;
-		}
-	}
-
-	public virtual void fireLauncher()
-	{
-		if (item.weapon4 != 1 && (reloading || item.a5 <= 0))
-		{
-			if (item.a5 == 0)
-			{
-				StartCoroutine(OutOfAmmo());
-			}
-			return;
-		}
-		if (!(Time.time - fireRate <= nextFireTime))
-		{
-			nextFireTime = Time.time - Time.deltaTime;
-		}
-		while (nextFireTime < Time.time)
-		{
-			fireProjectile();
-			nextFireTime = Time.time + fireRate;
-		}
-	}
-
-	public virtual IEnumerator fireBurst()
-	{
-		return new _0024fireBurst_0024729(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator fireOneBullet()
-	{
-		return new _0024fireOneBullet_0024733(this).GetEnumerator();
-	}
-
-	public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
-	{
-		GameObject gameObject = new GameObject("One shot audio");
-		gameObject.transform.position = position;
-		AudioSource audioSource = (AudioSource)gameObject.AddComponent(typeof(AudioSource));
-		audioSource.clip = clip;
-		audioSource.volume = volume;
-		audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-		audioSource.Play();
-		UnityEngine.Object.Destroy(gameObject, clip.length);
-		return audioSource;
-	}
-
-	public virtual void fireProjectile()
-	{
-		if (item.a5 >= 1 && !draw && !launcjerReload)
-		{
-			Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, launchPosition.transform.position, launchPosition.transform.rotation);
-			PlayAnimationSafe(fireLauncherAnimGO, "FireGL", false);
-			rigidbody.velocity = base.transform.TransformDirection(new Vector3(0f, 0f, projectSpeed));
-			Debug.Log("co1");
-			Physics.IgnoreCollision(rigidbody.GetComponent<Collider>(), target.transform.GetComponent<Collider>());
-			Debug.Log("co2");
-			if (item.weapon4 != 1)
-			{
-				item.a5--;
-			}
-			if (canReloadLauncher)
-			{
-				StartCoroutine(ReloadLauncher());
-			}
-		}
-	}
-
-	public virtual IEnumerator OutOfAmmo()
-	{
-		return new _0024OutOfAmmo_0024747(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator ReloadLauncher()
-	{
-		return new _0024ReloadLauncher_0024750(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator DisableProjectileRenderer()
-	{
-		return new _0024DisableProjectileRenderer_0024753(this).GetEnumerator();
-	}
-
-	public virtual void EnableProjectileRenderer()
-	{
-		if (rocket != null)
-		{
-			rocket.GetComponent<Renderer>().enabled = true;
-		}
-	}
-
-	public virtual IEnumerator Reload()
-	{
-		return new _0024Reload_0024756(this).GetEnumerator();
-	}
-
-	public virtual void KickBack()
-	{
-		kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
-	}
-
-	public virtual IEnumerator DrawWeapon()
-	{
-		return new _0024DrawWeapon_0024760(this).GetEnumerator();
-	}
-
-	public virtual void Deselect()
-	{
-		StopAllCoroutines();
-		ResetWeaponState();
-		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-		base.transform.localPosition = hipPosition;
-		if (firstMode == fireMode.launcher)
-		{
-			if (item.a5 > 0)
-			{
-				rocket.GetComponent<Renderer>().enabled = true;
-				launcjerReload = false;
-			}
-			else if (rocket != null && item.a5 == 0)
-			{
-				rocket.GetComponent<Renderer>().enabled = false;
-			}
-		}
-	}
-
-	public virtual void Main()
-	{
-	}
-
-	private void PlayWeaponAnimation(string clipName, bool rewind, float speed = 1f, bool crossFade = false)
-	{
-		PlayAnimationSafe(weaponAnim, clipName, rewind, speed, crossFade);
-	}
-
-	private void PlayAnimationSafe(GameObject targetObj, string clipName, bool rewind, float speed = 1f, bool crossFade = false)
-	{
-		if (targetObj == null)
-		{
-			return;
-		}
-		Animation animation = targetObj.GetComponent<Animation>();
-		if (animation == null)
-		{
-			return;
-		}
-
-		AnimationState state = null;
-		if (animation[clipName] != null)
-		{
-			state = animation[clipName];
-		}
-		else
-		{
-			foreach (AnimationState animState in animation)
-			{
-				if (animState.name.StartsWith(clipName, StringComparison.OrdinalIgnoreCase))
-				{
-					state = animState;
-					break;
-				}
-			}
-		}
-
-		if (state == null)
-{
-	if (string.Equals(clipName, "Fire", StringComparison.OrdinalIgnoreCase) && animation.clip != null)
-	{
-		state = animation[animation.clip.name];
-	}
-	else
-	{
-		return;
-	}
-}
-
-
-		state.speed = speed;
-		if (rewind && !crossFade)
-		{
-			animation.Rewind(state.name);
-		}
-		if (crossFade)
-		{
-			animation.CrossFade(state.name);
-		}
-		else
-		{
-			animation.Play(state.name);
-		}
-	}
+	[HideInInspector] public int weaponNo;
+    public fireMode currentMode;
+    public fireMode firstMode;
+    public fireMode secondMode;
+    public Ammo ammoMode;
+    public bool canReloadLauncher;
+    public AudioClip soundDraw;
+    public AudioClip soundFire;
+    public AudioClip soundReload;
+    public AudioClip soundEmpty;
+    public AudioClip switchModeSound;
+    public GameObject weaponAnim;
+    public GameObject Concrete;
+    public GameObject Wood;
+    public GameObject Metal;
+    public GameObject Dirt;
+    public GameObject Blood;
+    public GameObject untagged;
+    public LayerMask layerMask;
+    public Renderer muzzleFlash;
+    public Light muzzleLight;
+    public int damage;
+    public int bulletsPerMag;
+    public int magazines;
+    private float fireRate;
+    public float fireRateFirstMode;
+    public float fireRateSecondMode;
+    public float reloadTime;
+    public float reloadAnimSpeed;
+    public float drawTime;
+    public float range;
+    public float force;
+    private float baseInaccuracy;
+    public float baseInaccuracyAIM;
+    public float baseInaccuracyHIP;
+    public float inaccuracyIncreaseOverTime;
+    public float inaccuracyDecreaseOverTime;
+    private float maximumInaccuracy;
+    public float maxInaccuracyHIP;
+    public float maxInaccuracyAIM;
+    private float triggerTime;
+    public Vector3 hipPosition;
+    public Vector3 aimPosition;
+    private bool aiming;
+    private Vector3 curVect;
+    public float aimSpeed;
+    public float zoomSpeed;
+    public int FOV;
+    public int bulletsLeft;
+    private int m_LastFrameShot;
+    private float nextFireTime;
+    [HideInInspector] public bool reloading;
+    private bool draw;
+    private GameObject weaponCamera;
+    private GameObject mainCamera;
+    private bool playing;
+    [HideInInspector] public bool selected;
+    private GameObject player;
+    private bool isFiring;
+    private bool bursting;
+    public int shotsPerBurst;
+    public float burstTime;
+    public GUISkin mySkin;
+    public Rigidbody projectilePrefab;
+    public float projectSpeed;
+    public GameObject launchPosition;
+    public GameObject fireLauncherAnimGO;
+    public AudioClip soundReloadLauncher;
+    private bool launcjerReload;
+    public float launcherReloadTime;
+    public string reloadlauncher;
+    public GameObject rocket;
+    public Transform kickGO;
+    public float kickUpside;
+    public float kickSideways;
+    public Texture2D crosshairFirstModeHorizontal;
+    public Texture2D crosshairFirstModeVertical;
+    public Texture2D crosshairSecondMode;
+    private float adjustMaxCroshairSize;
+    private bool canSwicthMode;
+    public SpriteText txt;
+    private SaveTool stScript;
+    public itemStatus item;
+    public EZButtoncs mbt;
+    public Transform target;
+    private Quaternion startLocalRotation;
+    private Quaternion kickStartLocalRotation;
+
+    public WeaponScriptNEW()
+    {
+        currentMode = fireMode.semi;
+        firstMode = fireMode.semi;
+        secondMode = fireMode.launcher;
+        ammoMode = Ammo.Magazines;
+        damage = 50;
+        bulletsPerMag = 50;
+        magazines = 5;
+        fireRate = 0.1f;
+        fireRateFirstMode = 0.1f;
+        fireRateSecondMode = 0.1f;
+        reloadTime = 3f;
+        reloadAnimSpeed = 1.2f;
+        drawTime = 1.5f;
+        range = 250f;
+        force = 200f;
+        baseInaccuracyAIM = 0.005f;
+        baseInaccuracyHIP = 1.5f;
+        inaccuracyIncreaseOverTime = 0.2f;
+        inaccuracyDecreaseOverTime = 0.5f;
+        maxInaccuracyHIP = 5f;
+        maxInaccuracyAIM = 1f;
+        triggerTime = 0.05f;
+        aimSpeed = 0.25f;
+        zoomSpeed = 0.5f;
+        FOV = 40;
+        m_LastFrameShot = -10;
+        shotsPerBurst = 3;
+        burstTime = 0.07f;
+        projectSpeed = 30f;
+        launcherReloadTime = 2f;
+        reloadlauncher = "reloadlauncher";
+        kickUpside = 0.5f;
+        kickSideways = 0.5f;
+        adjustMaxCroshairSize = 6f;
+        canSwicthMode = true;
+    }
+
+    public virtual void Awake()
+    {
+        GameObject playerObj = GameObject.FindWithTag("Player");
+        if (playerObj != null) target = playerObj.transform;
+
+        GameObject saveObj = GameObject.Find("SaveTool");
+        if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
+
+        GameObject itemObj = GameObject.Find("02ItemStatus");
+        if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
+
+        GameObject mbtObj = GameObject.Find("EZButtonController");
+        if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
+
+        startLocalRotation = base.transform.localRotation;
+        kickStartLocalRotation = (kickGO != null) ? kickGO.localRotation : Quaternion.identity;
+    }
+
+    public virtual void OnEnable()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+    }
+
+    public virtual void OnDisable()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+    }
+
+    private void ResetWeaponState()
+    {
+        selected = false;
+        reloading = false;
+        draw = false;
+        playing = false;
+        bursting = false;
+        isFiring = false;
+        aiming = false;
+        launcjerReload = false;
+        canSwicthMode = true;
+        nextFireTime = 0f;
+        if (!Application.isPlaying) return;
+        
+        base.transform.localPosition = hipPosition;
+        base.transform.localRotation = startLocalRotation;
+        if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
+        
+        if (weaponAnim != null)
+        {
+            Animation anim = weaponAnim.GetComponent<Animation>();
+            if (anim != null) anim.Stop();
+        }
+        if (mainCamera != null) mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+        if (weaponCamera != null) weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+    }
+
+    public virtual void Start()
+    {
+        weaponCamera = GameObject.FindWithTag("WeaponCamera");
+        mainCamera = GameObject.FindWithTag("MainCamera");
+        player = GameObject.FindWithTag("Player");
+        
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+        if (muzzleLight != null) muzzleLight.enabled = false;
+        
+        bulletsLeft = bulletsPerMag;
+        currentMode = firstMode;
+        fireRate = fireRateFirstMode;
+        aiming = false;
+        if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag;
+    }
+
+    public virtual void Update()
+    {
+        // БЕЗОПАСНОЕ ОБНОВЛЕНИЕ ПАТРОНОВ
+        if (txt != null && item != null)
+        {
+            if (firstMode == fireMode.launcher) txt.Text = string.Empty + item.a5;
+            else txt.Text = string.Empty + item.a1;
+        }
+
+        if (selected)
+        {
+            if (mbt != null && mbt.btpress)
+            {
+                if (currentMode == fireMode.semi) fireSemi();
+                if (currentMode == fireMode.launcher) fireLauncher();
+                if (currentMode == fireMode.burst) StartCoroutine(fireBurst());
+                
+                if (item != null && item.a1 > 0) isFiring = true;
+            }
+            if (mbt != null && mbt.btactive && currentMode == fireMode.auto)
+            {
+                fireSemi();
+                if (item != null && item.a1 > 0) isFiring = true;
+            }
+            if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
+            {
+                StartCoroutine(Reload());
+            }
+        }
+
+        bool turnedOff = mbt != null && mbt.turnedoff1;
+        if (turnedOff && !Input.GetButton("Run") && !reloading)
+        {
+            if (!aiming)
+            {
+                aiming = true;
+                curVect = aimPosition - base.transform.localPosition;
+            }
+            if (base.transform.localPosition != aimPosition && aiming)
+            {
+                if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, aimPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
+                    base.transform.localPosition = aimPosition;
+                else
+                    base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
+            }
+        }
+        else
+        {
+            if (aiming)
+            {
+                aiming = false;
+                curVect = hipPosition - base.transform.localPosition;
+            }
+            if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, hipPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
+                base.transform.localPosition = hipPosition;
+            else
+                base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
+        }
+
+        if (aiming)
+        {
+            maximumInaccuracy = maxInaccuracyAIM;
+            baseInaccuracy = baseInaccuracyAIM;
+            if (mainCamera != null)
+            {
+                Camera cam = mainCamera.GetComponent<Camera>();
+                cam.fieldOfView -= (float)FOV * Time.deltaTime / zoomSpeed;
+                if (cam.fieldOfView < FOV) cam.fieldOfView = FOV;
+            }
+            if (weaponCamera != null)
+            {
+                Camera wCam = weaponCamera.GetComponent<Camera>();
+                wCam.fieldOfView -= 40f * Time.deltaTime / zoomSpeed;
+                if (wCam.fieldOfView < 40f) wCam.fieldOfView = 40f;
+            }
+        }
+        else
+        {
+            maximumInaccuracy = maxInaccuracyHIP;
+            baseInaccuracy = baseInaccuracyHIP;
+            if (mainCamera != null)
+            {
+                Camera cam = mainCamera.GetComponent<Camera>();
+                cam.fieldOfView += 60f * Time.deltaTime / 0.5f;
+                if (cam.fieldOfView > 60f) cam.fieldOfView = 60f;
+            }
+            if (weaponCamera != null)
+            {
+                Camera wCam = weaponCamera.GetComponent<Camera>();
+                wCam.fieldOfView += 50f * Time.deltaTime / 0.5f;
+                if (wCam.fieldOfView > 50f) wCam.fieldOfView = 50f;
+            }
+        }
+
+        if (player != null)
+        {
+            Rigidbody rb = player.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                if (rb.velocity.magnitude > 3f) triggerTime += inaccuracyDecreaseOverTime;
+                if (!isFiring && rb.velocity.magnitude < 3f) triggerTime -= inaccuracyDecreaseOverTime;
+            }
+        }
+
+        if (isFiring) triggerTime += inaccuracyIncreaseOverTime;
+        if (triggerTime > maximumInaccuracy) triggerTime = maximumInaccuracy;
+        if (triggerTime < baseInaccuracy) triggerTime = baseInaccuracy;
+        if (nextFireTime > Time.time) isFiring = false;
+
+        if (Input.GetButtonDown("switchFireMode") && secondMode != fireMode.none && canSwicthMode)
+        {
+            if (currentMode != firstMode) StartCoroutine(FirstFireMode());
+            else StartCoroutine(SecondFireMode());
+        }
+    }
+
+    public virtual void LateUpdate()
+    {
+        if (muzzleFlash == null || muzzleLight == null) return;
+        if (m_LastFrameShot == Time.frameCount)
+        {
+            muzzleFlash.transform.localRotation = Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward);
+            muzzleFlash.enabled = true;
+            muzzleLight.enabled = true;
+        }
+        else
+        {
+            muzzleFlash.enabled = false;
+            muzzleLight.enabled = false;
+        }
+    }
+
+    public virtual void OnGUI()
+    {
+        if (!selected || mySkin == null) return;
+        GUI.skin = mySkin;
+    }
+
+    public virtual IEnumerator FirstFireMode() { return new _0024FirstFireMode_0024723(this).GetEnumerator(); }
+    public virtual IEnumerator SecondFireMode() { return new _0024SecondFireMode_0024726(this).GetEnumerator(); }
+
+    public virtual void fireSemi()
+    {
+        if (item == null) return;
+        if (item.weapon0 != 1 && (reloading || item.a1 <= 0))
+        {
+            if (item.a1 == 0) StartCoroutine(OutOfAmmo());
+            return;
+        }
+        if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        while (nextFireTime < Time.time)
+        {
+            StartCoroutine(fireOneBullet());
+            nextFireTime = Time.time + fireRate;
+        }
+    }
+
+    public virtual void fireLauncher()
+    {
+        if (item == null) return;
+        if (item.weapon4 != 1 && (reloading || item.a5 <= 0))
+        {
+            if (item.a5 == 0) StartCoroutine(OutOfAmmo());
+            return;
+        }
+        if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        while (nextFireTime < Time.time)
+        {
+            fireProjectile();
+            nextFireTime = Time.time + fireRate;
+        }
+    }
+
+    public virtual IEnumerator fireBurst() { return new _0024fireBurst_0024729(this).GetEnumerator(); }
+    public virtual IEnumerator fireOneBullet() { return new _0024fireOneBullet_0024733(this).GetEnumerator(); }
+
+    public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
+    {
+        GameObject gameObject = new GameObject("One shot audio");
+        gameObject.transform.position = position;
+        AudioSource audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.clip = clip;
+        audioSource.volume = volume;
+        audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        audioSource.Play();
+        UnityEngine.Object.Destroy(gameObject, clip.length);
+        return audioSource;
+    }
+
+    public virtual void fireProjectile()
+    {
+        if (item != null && item.a5 >= 1 && !draw && !launcjerReload && projectilePrefab != null && launchPosition != null)
+        {
+            Rigidbody rb = UnityEngine.Object.Instantiate(projectilePrefab, launchPosition.transform.position, launchPosition.transform.rotation);
+            PlayAnimationSafe(fireLauncherAnimGO, "FireGL", false);
+            rb.velocity = base.transform.TransformDirection(new Vector3(0f, 0f, projectSpeed));
+            
+            if (target != null)
+            {
+                Collider col1 = rb.GetComponent<Collider>();
+                Collider col2 = target.GetComponent<Collider>();
+                if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
+            }
+            if (item.weapon4 != 1) item.a5--;
+            if (canReloadLauncher) StartCoroutine(ReloadLauncher());
+        }
+    }
+
+    public virtual IEnumerator OutOfAmmo() { return new _0024OutOfAmmo_0024747(this).GetEnumerator(); }
+    public virtual IEnumerator ReloadLauncher() { return new _0024ReloadLauncher_0024750(this).GetEnumerator(); }
+    public virtual IEnumerator DisableProjectileRenderer() { return new _0024DisableProjectileRenderer_0024753(this).GetEnumerator(); }
+
+    public virtual void EnableProjectileRenderer()
+    {
+        if (rocket != null) rocket.GetComponent<Renderer>().enabled = true;
+    }
+
+    public virtual IEnumerator Reload() { return new _0024Reload_0024756(this).GetEnumerator(); }
+
+    public virtual void KickBack()
+    {
+        if (kickGO != null)
+            kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
+    }
+
+    public virtual IEnumerator DrawWeapon() { return new _0024DrawWeapon_0024760(this).GetEnumerator(); }
+
+    public virtual void Deselect()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+        if (mainCamera != null) mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+        if (weaponCamera != null) weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+        base.transform.localPosition = hipPosition;
+        
+        if (firstMode == fireMode.launcher && item != null)
+        {
+            if (item.a5 > 0 && rocket != null)
+            {
+                rocket.GetComponent<Renderer>().enabled = true;
+                launcjerReload = false;
+            }
+            else if (rocket != null && item.a5 == 0)
+            {
+                rocket.GetComponent<Renderer>().enabled = false;
+            }
+        }
+    }
+
+    public virtual void Main() { }
+
+    private void PlayWeaponAnimation(string clipName, bool rewind, float speed = 1f, bool crossFade = false)
+    {
+        PlayAnimationSafe(weaponAnim, clipName, rewind, speed, crossFade);
+    }
+
+    private void PlayAnimationSafe(GameObject targetObj, string clipName, bool rewind, float speed = 1f, bool crossFade = false)
+    {
+        if (targetObj == null) return;
+        Animation animation = targetObj.GetComponent<Animation>();
+        if (animation == null) return;
+
+        AnimationState state = null;
+        if (animation[clipName] != null) state = animation[clipName];
+        else
+        {
+            foreach (AnimationState animState in animation)
+            {
+                if (animState.name.StartsWith(clipName, StringComparison.OrdinalIgnoreCase))
+                {
+                    state = animState;
+                    break;
+                }
+            }
+        }
+
+        if (state == null)
+        {
+            if (string.Equals(clipName, "Fire", StringComparison.OrdinalIgnoreCase) && animation.clip != null)
+                state = animation[animation.clip.name];
+            else return;
+        }
+
+        state.speed = speed;
+        if (rewind && !crossFade) animation.Rewind(state.name);
+        if (crossFade) animation.CrossFade(state.name);
+        else animation.Play(state.name);
+    }
 }

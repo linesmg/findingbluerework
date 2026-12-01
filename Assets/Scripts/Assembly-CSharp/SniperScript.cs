@@ -336,462 +336,351 @@ public class SniperScript : MonoBehaviour
 	}
 
 	public FireMode Mode;
-
-	public AudioClip soundFire;
-
-	public AudioClip soundReload;
-
-	public AudioClip soundEmpty;
-
-	public AudioClip soundDraw;
-
-	public GameObject weaponAnim;
-
-	public GameObject Concrete;
-
-	public GameObject Wood;
-
-	public GameObject Metal;
-
-	public GameObject Dirt;
-
-	public GameObject Blood;
-
-	public GameObject untagged;
-
-	public LayerMask layerMask;
-
-	public Renderer muzzleFlash;
-
-	public Light muzzleLight;
-
-	public int damage;
-
-	public int bulletsPerMag;
-
-	public int magazines;
-
-	public int reloadTime;
-
-	public float drawTime;
-
-	public float fireRate;
-
-	public float range;
-
-	public float force;
-
-	private float baseInaccuracy;
-
-	public float inaccuracyIncreaseOverTime;
-
-	public float inaccuracyDecreaseOverTime;
-
-	private float maximumInaccuracy;
-
-	private float triggerTime;
-
-	public float baseInaccuracyAIM;
-
-	public float baseInaccuracyHIP;
-
-	public float maxInaccuracyHIP;
-
-	public float maxInaccuracyAIM;
-
-	public Vector3 hipPosition;
-
-	private Quaternion startLocalRotation;
-
-	public Vector3 aimPosition;
-
-	private bool aiming;
-
-	private Vector3 curVect;
-
-	public float aimSpeed;
-
-	public float scopeTime;
-
-	private bool inScope;
-
-	public Texture scopeTexture;
-
-	public float zoomSpeed;
-
-	public int FOV;
-
-	public Transform kickGO;
-
-	public float kickUpside;
-
-	public float kickSideways;
-
-	public GUISkin mySkin;
-
-	private int m_LastFrameShot;
-
-	private float nextFireTime;
-
-	private bool reloading;
-
-	private bool draw;
-
-	private GameObject weaponCamera;
-
-	private GameObject mainCamera;
-
-	private GameObject player;
-
-	[HideInInspector]
-	public bool selected;
-
-	private bool isFiring;
-
-	private bool playing;
-
-	public Texture2D crosshairFirstModeHorizontal;
-
-	public Texture2D crosshairFirstModeVertical;
-
-	private float adjustMaxCroshairSize;
-
-	public SimpleSprite sniperscope;
-
-	public SpriteText txt;
-
-	private SaveTool stScript;
-
-	public itemStatus item;
-
-	public EZButtoncs mbt;
-
-	public SniperScript()
-	{
-		Mode = FireMode.semi;
-		damage = 50;
-		bulletsPerMag = 5;
-		magazines = 5;
-		reloadTime = 2;
-		drawTime = 1f;
-		fireRate = 0.1f;
-		range = 1000f;
-		force = 500f;
-		inaccuracyIncreaseOverTime = 0.01f;
-		inaccuracyDecreaseOverTime = 0.5f;
-		triggerTime = 0.05f;
-		baseInaccuracyAIM = 0.005f;
-		baseInaccuracyHIP = 1.5f;
-		maxInaccuracyHIP = 5f;
-		maxInaccuracyAIM = 1f;
-		aimSpeed = 0.25f;
-		zoomSpeed = 0.5f;
-		FOV = 40;
-		kickUpside = 0.5f;
-		kickSideways = 0.5f;
-		m_LastFrameShot = -1;
-		adjustMaxCroshairSize = 6f;
-	}
-
-	public virtual void Awake()
-	{
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-		item = (itemStatus)GameObject.Find("02ItemStatus").GetComponent("itemStatus");
-		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-		startLocalRotation = base.transform.localRotation;
-	}
-
-	public virtual void Start()
-	{
-		weaponCamera = GameObject.FindWithTag("WeaponCamera");
-		mainCamera = GameObject.FindWithTag("MainCamera");
-		player = GameObject.FindWithTag("Player");
-		muzzleFlash.enabled = false;
-		muzzleLight.enabled = false;
-		aiming = false;
-	}
-
-	public virtual void Update()
-	{
-		txt.Text = string.Empty + item.a4;
-		if (!selected)
-		{
-			return;
-		}
-		if (mbt.btpress)
-		{
-			if (Mode == FireMode.semi)
-			{
-				fireSniper();
-			}
-			if (item.a4 > 0)
-			{
-				isFiring = true;
-			}
-		}
-		if (mbt.btactive && Mode == FireMode.auto)
-		{
-			fireSniper();
-			if (item.a4 > 0)
-			{
-				isFiring = true;
-			}
-		}
-		if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
-		{
-			StartCoroutine(Reload());
-		}
-		if (mbt.turnedoff1 && !Input.GetButton("Run") && !reloading)
-		{
-			if (!aiming)
-			{
-				aiming = true;
-				curVect = aimPosition - base.transform.localPosition;
-				scopeTime = Time.time + aimSpeed;
-			}
-			if (base.transform.localPosition != aimPosition && aiming)
-			{
-				if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, aimPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
-				{
-					base.transform.localPosition = aimPosition;
-				}
-				else
-				{
-					base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
-				}
-			}
-			if (!(Time.time < scopeTime) && !inScope)
-			{
-				inScope = true;
-				Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
-				IEnumerator enumerator = componentsInChildren.GetEnumerator();
-				while (enumerator.MoveNext())
-				{
-					object obj = enumerator.Current;
-					if (!(obj is Renderer))
-					{
-						obj = RuntimeServices.Coerce(obj, typeof(Renderer));
-					}
-					Renderer renderer = (Renderer)obj;
-					renderer.GetComponent<Renderer>().enabled = false;
-				}
-			}
-		}
-		else
-		{
-			if (aiming)
-			{
-				aiming = false;
-				inScope = false;
-				curVect = hipPosition - base.transform.localPosition;
-				Component[] componentsInChildren2 = GetComponentsInChildren(typeof(Renderer));
-				int i = 0;
-				Component[] array = componentsInChildren2;
-				for (int num = array.Length; i < num; i++)
-				{
-					if (((Renderer)array[i]).name != "muzzle_flash")
-					{
-						((Renderer)array[i]).GetComponent<Renderer>().enabled = true;
-					}
-				}
-			}
-			if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, hipPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
-			{
-				base.transform.localPosition = hipPosition;
-			}
-			else
-			{
-				base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
-			}
-		}
-		if (inScope)
-		{
-			sniperscope.Hide(false);
-			maximumInaccuracy = maxInaccuracyAIM;
-			baseInaccuracy = baseInaccuracyAIM;
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView - (float)FOV * Time.deltaTime / zoomSpeed;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView >= (float)FOV))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = FOV;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView - 40f * Time.deltaTime / zoomSpeed;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView >= 40f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 40f;
-			}
-		}
-		else
-		{
-			sniperscope.Hide(true);
-			maximumInaccuracy = maxInaccuracyHIP;
-			baseInaccuracy = baseInaccuracyHIP;
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView + 60f * Time.deltaTime / 0.2f;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView <= 60f))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView + 50f * Time.deltaTime / 0.2f;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView <= 50f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-			}
-		}
-		if (!(player.GetComponent<Rigidbody>().velocity.magnitude <= 3f))
-		{
-			triggerTime += inaccuracyDecreaseOverTime;
-		}
-		if (isFiring)
-		{
-			triggerTime += inaccuracyIncreaseOverTime;
-		}
-		else if (!(player.GetComponent<Rigidbody>().velocity.magnitude >= 3f))
-		{
-			triggerTime -= inaccuracyDecreaseOverTime;
-		}
-		if (!(triggerTime < maximumInaccuracy))
-		{
-			triggerTime = maximumInaccuracy;
-		}
-		if (!(triggerTime > baseInaccuracy))
-		{
-			triggerTime = baseInaccuracy;
-		}
-		if (!(nextFireTime <= Time.time))
-		{
-			isFiring = false;
-		}
-	}
-
-	public virtual void LateUpdate()
-	{
-		if (m_LastFrameShot == Time.frameCount && !inScope)
-		{
-			muzzleFlash.transform.localRotation = Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward);
-			muzzleFlash.enabled = true;
-			muzzleLight.enabled = true;
-		}
-		else
-		{
-			muzzleFlash.enabled = false;
-			muzzleLight.enabled = false;
-		}
-	}
-
-	public virtual void OnGUI()
-	{
-		if (!selected)
-		{
-			return;
-		}
-		GUI.skin = mySkin;
-		GUIStyle gUIStyle = mySkin.customStyles[0];
-		if (selected)
-		{
-		}
-		if (scopeTexture != null && inScope)
-		{
-			GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), scopeTexture, ScaleMode.StretchToFill);
-		}
-		else if (crosshairFirstModeHorizontal != null)
-		{
-			int width = crosshairFirstModeHorizontal.width;
-			int height = crosshairFirstModeHorizontal.height;
-			Rect position = new Rect((float)((Screen.width + width) / 2) + triggerTime * adjustMaxCroshairSize, (Screen.height - height) / 2, width, height);
-			Rect position2 = new Rect((Screen.width - width) / 2, (float)((Screen.height + height) / 2) + triggerTime * adjustMaxCroshairSize, width, height);
-			Rect position3 = new Rect((float)((Screen.width - width) / 2) - triggerTime * adjustMaxCroshairSize - (float)width, (Screen.height - height) / 2, width, height);
-			Rect position4 = new Rect((Screen.width - width) / 2, (float)((Screen.height - height) / 2) - triggerTime * adjustMaxCroshairSize - (float)height, width, height);
-			if (!aiming)
-			{
-				GUI.DrawTexture(position, crosshairFirstModeHorizontal);
-				GUI.DrawTexture(position2, crosshairFirstModeVertical);
-				GUI.DrawTexture(position3, crosshairFirstModeHorizontal);
-				GUI.DrawTexture(position4, crosshairFirstModeVertical);
-			}
-		}
-	}
-
-	public virtual void fireSniper()
-	{
-		if (item.weapon3 != 1 && (reloading || item.a4 <= 0))
-		{
-			if (item.a4 == 0)
-			{
-				StartCoroutine(OutOfAmmo());
-			}
-			return;
-		}
-		if (!(Time.time - fireRate <= nextFireTime))
-		{
-			nextFireTime = Time.time - Time.deltaTime;
-		}
-		while (nextFireTime < Time.time)
-		{
-			StartCoroutine(fireOneBullet());
-			nextFireTime = Time.time + fireRate;
-		}
-	}
-
-	public virtual IEnumerator fireOneBullet()
-	{
-		return new _0024fireOneBullet_0024660(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator OutOfAmmo()
-	{
-		return new _0024OutOfAmmo_0024674(this).GetEnumerator();
-	}
-
-	public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
-	{
-		GameObject gameObject = new GameObject("One shot audio");
-		gameObject.transform.position = position;
-		AudioSource audioSource = (AudioSource)gameObject.AddComponent(typeof(AudioSource));
-		audioSource.clip = clip;
-		audioSource.volume = volume;
-		audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-		audioSource.Play();
-		UnityEngine.Object.Destroy(gameObject, clip.length);
-		return audioSource;
-	}
-
-	public virtual IEnumerator Reload()
-	{
-		return new _0024Reload_0024677(this).GetEnumerator();
-	}
-
-	public virtual IEnumerator DrawWeapon()
-	{
-		return new _0024DrawWeapon_0024680(this).GetEnumerator();
-	}
-
-	public virtual void KickBack()
-	{
-		kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
-	}
-
-	public virtual void Deselect()
-	{
-		sniperscope.Hide(true);
-		selected = false;
-		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-		inScope = false;
-		aiming = false;
-		base.transform.localPosition = hipPosition;
-		base.transform.localRotation = startLocalRotation;
-		Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
-		int i = 0;
-		Component[] array = componentsInChildren;
-		for (int num = array.Length; i < num; i++)
-		{
-			if (((Renderer)array[i]).name != "muzzle_flash")
-			{
-				((Renderer)array[i]).GetComponent<Renderer>().enabled = true;
-			}
-		}
-	}
-
-	public virtual void Main()
-	{
-	}
+    public AudioClip soundFire;
+    public AudioClip soundReload;
+    public AudioClip soundEmpty;
+    public AudioClip soundDraw;
+    public GameObject weaponAnim;
+    public GameObject Concrete;
+    public GameObject Wood;
+    public GameObject Metal;
+    public GameObject Dirt;
+    public GameObject Blood;
+    public GameObject untagged;
+    public LayerMask layerMask;
+    public Renderer muzzleFlash;
+    public Light muzzleLight;
+    public int damage;
+    public int bulletsPerMag;
+    public int magazines;
+    public int reloadTime;
+    public float drawTime;
+    public float fireRate;
+    public float range;
+    public float force;
+    private float baseInaccuracy;
+    public float inaccuracyIncreaseOverTime;
+    public float inaccuracyDecreaseOverTime;
+    private float maximumInaccuracy;
+    private float triggerTime;
+    public float baseInaccuracyAIM;
+    public float baseInaccuracyHIP;
+    public float maxInaccuracyHIP;
+    public float maxInaccuracyAIM;
+    public Vector3 hipPosition;
+    private Quaternion startLocalRotation;
+    public Vector3 aimPosition;
+    private bool aiming;
+    private Vector3 curVect;
+    public float aimSpeed;
+    public float scopeTime;
+    private bool inScope;
+    public Texture scopeTexture;
+    public float zoomSpeed;
+    public int FOV;
+    public Transform kickGO;
+    public float kickUpside;
+    public float kickSideways;
+    public GUISkin mySkin;
+    private int m_LastFrameShot;
+    private float nextFireTime;
+    private bool reloading;
+    private bool draw;
+    private GameObject weaponCamera;
+    private GameObject mainCamera;
+    private GameObject player;
+    [HideInInspector] public bool selected;
+    private bool isFiring;
+    private bool playing;
+    public Texture2D crosshairFirstModeHorizontal;
+    public Texture2D crosshairFirstModeVertical;
+    private float adjustMaxCroshairSize;
+    public SimpleSprite sniperscope;
+    public SpriteText txt;
+    private SaveTool stScript;
+    public itemStatus item;
+    public EZButtoncs mbt;
+
+    public SniperScript()
+    {
+        Mode = FireMode.semi;
+        damage = 50;
+        bulletsPerMag = 5;
+        magazines = 5;
+        reloadTime = 2;
+        drawTime = 1f;
+        fireRate = 0.1f;
+        range = 1000f;
+        force = 500f;
+        inaccuracyIncreaseOverTime = 0.01f;
+        inaccuracyDecreaseOverTime = 0.5f;
+        triggerTime = 0.05f;
+        baseInaccuracyAIM = 0.005f;
+        baseInaccuracyHIP = 1.5f;
+        maxInaccuracyHIP = 5f;
+        maxInaccuracyAIM = 1f;
+        aimSpeed = 0.25f;
+        zoomSpeed = 0.5f;
+        FOV = 40;
+        kickUpside = 0.5f;
+        kickSideways = 0.5f;
+        m_LastFrameShot = -1;
+        adjustMaxCroshairSize = 6f;
+    }
+
+    public virtual void Awake()
+    {
+        GameObject saveObj = GameObject.Find("SaveTool");
+        if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
+
+        GameObject itemObj = GameObject.Find("02ItemStatus");
+        if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
+
+        GameObject mbtObj = GameObject.Find("EZButtonController");
+        if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
+
+        startLocalRotation = base.transform.localRotation;
+    }
+
+    public virtual void Start()
+    {
+        weaponCamera = GameObject.FindWithTag("WeaponCamera");
+        mainCamera = GameObject.FindWithTag("MainCamera");
+        player = GameObject.FindWithTag("Player");
+        
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+        if (muzzleLight != null) muzzleLight.enabled = false;
+        aiming = false;
+    }
+
+    public virtual void Update()
+    {
+        if (txt != null && item != null)
+            txt.Text = string.Empty + item.a4;
+
+        if (!selected) return;
+
+        if (mbt != null && mbt.btpress)
+        {
+            if (Mode == FireMode.semi) fireSniper();
+            if (item != null && item.a4 > 0) isFiring = true;
+        }
+        if (mbt != null && mbt.btactive && Mode == FireMode.auto)
+        {
+            fireSniper();
+            if (item != null && item.a4 > 0) isFiring = true;
+        }
+
+        if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
+        {
+            StartCoroutine(Reload());
+        }
+
+        bool isRunning = Input.GetButton("Run");
+        if (mbt != null && mbt.turnedoff1 && !isRunning && !reloading)
+        {
+            if (!aiming)
+            {
+                aiming = true;
+                curVect = aimPosition - base.transform.localPosition;
+                scopeTime = Time.time + aimSpeed;
+            }
+            if (base.transform.localPosition != aimPosition && aiming)
+            {
+                if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, aimPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
+                    base.transform.localPosition = aimPosition;
+                else
+                    base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
+            }
+            if (!(Time.time < scopeTime) && !inScope)
+            {
+                inScope = true;
+                Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
+                foreach (Renderer renderer in componentsInChildren)
+                    renderer.enabled = false;
+            }
+        }
+        else
+        {
+            if (aiming)
+            {
+                aiming = false;
+                inScope = false;
+                curVect = hipPosition - base.transform.localPosition;
+                Component[] componentsInChildren2 = GetComponentsInChildren(typeof(Renderer));
+                foreach (Renderer renderer in componentsInChildren2)
+                {
+                    if (renderer.name != "muzzle_flash")
+                        renderer.enabled = true;
+                }
+            }
+            if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, hipPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
+                base.transform.localPosition = hipPosition;
+            else
+                base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
+        }
+
+        if (inScope)
+        {
+            if (sniperscope != null) sniperscope.Hide(false);
+            maximumInaccuracy = maxInaccuracyAIM;
+            baseInaccuracy = baseInaccuracyAIM;
+            
+            if (mainCamera != null)
+            {
+                Camera cam = mainCamera.GetComponent<Camera>();
+                cam.fieldOfView -= (float)FOV * Time.deltaTime / zoomSpeed;
+                if (cam.fieldOfView < FOV) cam.fieldOfView = FOV;
+            }
+            if (weaponCamera != null)
+            {
+                Camera wCam = weaponCamera.GetComponent<Camera>();
+                wCam.fieldOfView -= 40f * Time.deltaTime / zoomSpeed;
+                if (wCam.fieldOfView < 40f) wCam.fieldOfView = 40f;
+            }
+        }
+        else
+        {
+            if (sniperscope != null) sniperscope.Hide(true);
+            maximumInaccuracy = maxInaccuracyHIP;
+            baseInaccuracy = baseInaccuracyHIP;
+            
+            if (mainCamera != null)
+            {
+                Camera cam = mainCamera.GetComponent<Camera>();
+                cam.fieldOfView += 60f * Time.deltaTime / 0.2f;
+                if (cam.fieldOfView > 60f) cam.fieldOfView = 60f;
+            }
+            if (weaponCamera != null)
+            {
+                Camera wCam = weaponCamera.GetComponent<Camera>();
+                wCam.fieldOfView += 50f * Time.deltaTime / 0.2f;
+                if (wCam.fieldOfView > 50f) wCam.fieldOfView = 50f;
+            }
+        }
+
+        if (player != null)
+        {
+            Rigidbody rb = player.GetComponent<Rigidbody>();
+            if (rb != null && rb.velocity.magnitude > 3f)
+                triggerTime += inaccuracyDecreaseOverTime;
+        }
+
+        if (isFiring) triggerTime += inaccuracyIncreaseOverTime;
+        else if (player != null)
+        {
+            Rigidbody rb = player.GetComponent<Rigidbody>();
+            if (rb != null && rb.velocity.magnitude < 3f)
+                triggerTime -= inaccuracyDecreaseOverTime;
+        }
+
+        if (triggerTime > maximumInaccuracy) triggerTime = maximumInaccuracy;
+        if (triggerTime < baseInaccuracy) triggerTime = baseInaccuracy;
+        if (nextFireTime > Time.time) isFiring = false;
+    }
+
+    public virtual void LateUpdate()
+    {
+        if (muzzleFlash == null || muzzleLight == null) return;
+
+        if (m_LastFrameShot == Time.frameCount && !inScope)
+        {
+            muzzleFlash.transform.localRotation = Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward);
+            muzzleFlash.enabled = true;
+            muzzleLight.enabled = true;
+        }
+        else
+        {
+            muzzleFlash.enabled = false;
+            muzzleLight.enabled = false;
+        }
+    }
+
+    public virtual void OnGUI()
+    {
+        if (!selected || mySkin == null) return;
+        GUI.skin = mySkin;
+        
+        if (scopeTexture != null && inScope)
+        {
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), scopeTexture, ScaleMode.StretchToFill);
+        }
+        else if (crosshairFirstModeHorizontal != null && crosshairFirstModeVertical != null)
+        {
+            int width = crosshairFirstModeHorizontal.width;
+            int height = crosshairFirstModeHorizontal.height;
+            Rect position = new Rect((float)((Screen.width + width) / 2) + triggerTime * adjustMaxCroshairSize, (Screen.height - height) / 2, width, height);
+            Rect position2 = new Rect((Screen.width - width) / 2, (float)((Screen.height + height) / 2) + triggerTime * adjustMaxCroshairSize, width, height);
+            Rect position3 = new Rect((float)((Screen.width - width) / 2) - triggerTime * adjustMaxCroshairSize - (float)width, (Screen.height - height) / 2, width, height);
+            Rect position4 = new Rect((Screen.width - width) / 2, (float)((Screen.height - height) / 2) - triggerTime * adjustMaxCroshairSize - (float)height, width, height);
+            if (!aiming)
+            {
+                GUI.DrawTexture(position, crosshairFirstModeHorizontal);
+                GUI.DrawTexture(position2, crosshairFirstModeVertical);
+                GUI.DrawTexture(position3, crosshairFirstModeHorizontal);
+                GUI.DrawTexture(position4, crosshairFirstModeVertical);
+            }
+        }
+    }
+
+    public virtual void fireSniper()
+    {
+        if (item != null && item.weapon3 != 1 && (reloading || item.a4 <= 0))
+        {
+            if (item.a4 == 0) StartCoroutine(OutOfAmmo());
+            return;
+        }
+        if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        while (nextFireTime < Time.time)
+        {
+            StartCoroutine(fireOneBullet());
+            nextFireTime = Time.time + fireRate;
+        }
+    }
+
+    public virtual IEnumerator fireOneBullet() { return new _0024fireOneBullet_0024660(this).GetEnumerator(); }
+    public virtual IEnumerator OutOfAmmo() { return new _0024OutOfAmmo_0024674(this).GetEnumerator(); }
+
+    public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
+    {
+        GameObject gameObject = new GameObject("One shot audio");
+        gameObject.transform.position = position;
+        AudioSource audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.clip = clip;
+        audioSource.volume = volume;
+        audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        audioSource.Play();
+        UnityEngine.Object.Destroy(gameObject, clip.length);
+        return audioSource;
+    }
+
+    public virtual IEnumerator Reload() { return new _0024Reload_0024677(this).GetEnumerator(); }
+    public virtual IEnumerator DrawWeapon() { return new _0024DrawWeapon_0024680(this).GetEnumerator(); }
+
+    public virtual void KickBack()
+    {
+        if (kickGO != null)
+            kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
+    }
+
+    public virtual void Deselect()
+    {
+        if (sniperscope != null) sniperscope.Hide(true);
+        selected = false;
+        if (mainCamera != null) mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+        if (weaponCamera != null) weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+        inScope = false;
+        aiming = false;
+        base.transform.localPosition = hipPosition;
+        base.transform.localRotation = startLocalRotation;
+        
+        Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
+        foreach (Renderer renderer in componentsInChildren)
+        {
+            if (renderer.name != "muzzle_flash")
+                renderer.enabled = true;
+        }
+    }
+
+    public virtual void Main() { }
 }

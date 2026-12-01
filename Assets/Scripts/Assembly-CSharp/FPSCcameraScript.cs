@@ -4,49 +4,51 @@ using UnityEngine;
 [Serializable]
 public class FPSCcameraScript : MonoBehaviour
 {
-	public float maxRayDistance;
+    public float maxRayDistance = 2f;
+    public LayerMask layerMask;
+    public GUISkin mySkin;
+    public bool showGui;
+    public UIButton actBtn;
 
-	public LayerMask layerMask;
+    private EZButtoncs cachedEZButtoncs;
 
-	public GUISkin mySkin;
+    public virtual void Awake()
+    {
+        // Безопасный поиск кнопки EZGUI
+        GameObject btnObj = GameObject.Find("EZatcBtn");
+        if (btnObj != null) 
+            actBtn = btnObj.GetComponent<UIButton>();
 
-	public bool showGui;
+        // Безопасный поиск контроллера
+        GameObject controllerObj = GameObject.Find("EZButtonController");
+        if (controllerObj != null)
+            cachedEZButtoncs = controllerObj.GetComponent<EZButtoncs>();
+    }
 
-	public UIButton actBtn;
+    public virtual void Update()
+    {
+        Vector3 direction = transform.TransformDirection(Vector3.forward);
+        Vector3 position = transform.position;
 
-	public FPSCcameraScript()
-	{
-		maxRayDistance = 2f;
-	}
+        if (Physics.Raycast(position, direction, out RaycastHit hitInfo, maxRayDistance, layerMask.value))
+        {
+            if (actBtn != null) actBtn.Hide(false);
 
-	public virtual void Awake()
-	{
-		actBtn = (UIButton)GameObject.Find("EZatcBtn").GetComponent("UIButton");
-	}
+            bool usePressed = Input.GetButtonDown("Use");
+            if (!usePressed && cachedEZButtoncs != null)
+                usePressed = cachedEZButtoncs.btpress5;
 
-	public virtual void Update()
-	{
-		EZButtoncs eZButtoncs = null;
-		eZButtoncs = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-		Vector3 direction = base.gameObject.transform.TransformDirection(Vector3.forward);
-		RaycastHit hitInfo = default(RaycastHit);
-		Vector3 position = base.transform.position;
-		if (Physics.Raycast(position, direction, out hitInfo, maxRayDistance, layerMask.value))
-		{
-			actBtn.Hide(false);
-			if (eZButtoncs.btpress5 || Input.GetButtonDown("Use"))
-			{
-				GameObject gameObject = hitInfo.collider.gameObject;
-				gameObject.BroadcastMessage("Action");
-			}
-		}
-		else
-		{
-			actBtn.Hide(true);
-		}
-	}
+            if (usePressed)
+            {
+                GameObject gameObject = hitInfo.collider.gameObject;
+                gameObject.BroadcastMessage("Action");
+            }
+        }
+        else
+        {
+            if (actBtn != null) actBtn.Hide(true);
+        }
+    }
 
-	public virtual void Main()
-	{
-	}
+    public virtual void Main() { }
 }
