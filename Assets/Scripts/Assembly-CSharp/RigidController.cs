@@ -149,6 +149,7 @@ public class RigidController : MonoBehaviour
 
 	private PlayerDamageNew pDamage;
 
+	// EZGUI-поля. Могут быть null (в ремастере старый 03EZ GUI выключен).
 	public UIButton waterEffect;
 
 	public UIButton highSpeed;
@@ -156,6 +157,11 @@ public class RigidController : MonoBehaviour
 	public VCAnalogJoystickBase joy;
 
 	public EZButtoncs ttp;
+
+	// Кеш анимации, чтобы не дёргать GetComponent каждый кадр.
+	private Animation cachedWeaponsAnim;
+
+	private string lastPlayedClip = string.Empty;
 
 	public RigidController()
 	{
@@ -184,26 +190,34 @@ public class RigidController : MonoBehaviour
 	{
 		radarObject = GameObject.Find("Radar");
 		bottom = GameObject.Find("limitdeadlineForPlayerAndEnemy");
+
+		// EZGUI-объекты могут отсутствовать в ремастере — не падаем.
 		GameObject ezButtonObj = GameObject.Find("EZButtonController");
 		if (ezButtonObj != null)
 		{
-			ttp = (EZButtoncs)ezButtonObj.GetComponent("EZButtoncs");
+			ttp = ezButtonObj.GetComponent("EZButtoncs") as EZButtoncs;
 		}
+
 		if (highSpeed != null)
 		{
 			highSpeed.transform.position = highSpeed.transform.position + new Vector3(210f, -120f, 0f);
 		}
-		GetComponent<Rigidbody>().freezeRotation = true;
-		GetComponent<Rigidbody>().useGravity = false;
+
+		Rigidbody rb = GetComponent<Rigidbody>();
+		rb.freezeRotation = true;
+		rb.useGravity = false;
+
 		myTransform = base.transform;
 		mainCameraGO = GameObject.FindWithTag("MainCamera");
 		weaponCameraGO = GameObject.FindWithTag("WeaponCamera");
+
 		CapsuleCollider capsuleCollider = (CapsuleCollider)base.gameObject.GetComponent(typeof(CapsuleCollider));
 		rayDistance = capsuleCollider.height * 0.5f + capsuleCollider.radius;
-		Animation weaponsAnim = GetAnimComponent(playerWeapons);
-		if (weaponsAnim != null)
+
+		cachedWeaponsAnim = GetAnimComponent(playerWeapons);
+		if (cachedWeaponsAnim != null)
 		{
-			weaponsAnim.wrapMode = WrapMode.Loop;
+			cachedWeaponsAnim.wrapMode = WrapMode.Loop;
 		}
 	}
 
@@ -218,7 +232,17 @@ public class RigidController : MonoBehaviour
 
 	public virtual void FixedUpdate()
 	{
-		joy = VCAnalogJoystickBase.GetInstance("ezstick");
+		// EZGUI-джойстик может отсутствовать — просто не используем его.
+		joy = null;
+		try
+		{
+			joy = VCAnalogJoystickBase.GetInstance("ezstick");
+		}
+		catch
+		{
+			joy = null;
+		}
+
 		float num = (joy != null) ? joy.AxisX : 0f;
 		if (Input.GetAxis("Horizontal") != 0f)
 		{
@@ -385,12 +409,16 @@ public class RigidController : MonoBehaviour
 				pDamage.PlayerDamage(50000);
 			}
 		}
+
 		CapsuleCollider capsuleCollider = (CapsuleCollider)base.gameObject.GetComponent(typeof(CapsuleCollider));
 
 		// Реальная горизонтальная скорость (без вертикали). Используется для выбора анимации и звуков шагов.
 		Vector3 rigidVelocity = GetComponent<Rigidbody>().velocity;
 		float horizontalSpeed = new Vector3(rigidVelocity.x, 0f, rigidVelocity.z).magnitude;
-		bool isReallyMoving = grounded && horizontalSpeed > 0.5f;
+
+		// Учитываем ввод, чтобы не залипала анимация шагов при скольжении/нулевом вводе.
+		float inputMag = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical")).magnitude;
+		bool isReallyMoving = grounded && horizontalSpeed > 0.5f && (inputMag > 0.05f || horizontalSpeed > walkSpeed);
 
 		if (grounded)
 		{
@@ -615,7 +643,7 @@ public class RigidController : MonoBehaviour
 
 	private void PlayAnimSafe(GameObject go, string clipName, QueueMode queueMode, float fadeLength)
 	{
-		Animation animComp = GetAnimComponent(go);
+		Animation animComp = (go == playerWeapons && cachedWeaponsAnim != null) ? cachedWeaponsAnim : GetAnimComponent(go);
 		if (animComp == null)
 		{
 			return;
@@ -625,6 +653,12 @@ public class RigidController : MonoBehaviour
 		{
 			return;
 		}
+		// Не перезапускаем ту же анимацию каждый кадр — это и есть причина "залипания" шагов.
+		if (lastPlayedClip == state.name && animComp.IsPlaying(state.name))
+		{
+			return;
+		}
+		lastPlayedClip = state.name;
 		animComp.CrossFadeQueued(state.name, fadeLength, queueMode);
 	}
 }

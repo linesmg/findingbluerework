@@ -1,3 +1,6 @@
+// ============================================================
+// MeleeScript.cs
+// ============================================================
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -25,11 +28,10 @@ public class MeleeScript : MonoBehaviour
                     default:
                         if (_0024self__0024614.inAttack) goto case 1;
                         _0024self__0024614.inAttack = true;
-                        
+
                         if (_0024self__0024614.axeHit != string.Empty && _0024self__0024614.weaponAnim != null)
                         {
                             Animation anim = _0024self__0024614.weaponAnim.GetComponent<Animation>();
-                            // ИСПРАВЛЕНО ЗДЕСЬ:
                             if (anim != null && anim[_0024self__0024614.axeHit] != null)
                             {
                                 anim[_0024self__0024614.axeHit].speed = anim[_0024self__0024614.axeHit].clip.length / _0024self__0024614.hitSpeed;
@@ -229,7 +231,8 @@ public class MeleeScript : MonoBehaviour
     {
         if (selected)
         {
-            if (mbt != null && mbt.btpress)
+            // ---- УДАР ПО ЛКМ ----
+            if (Input.GetMouseButtonDown(0))
             {
                 StartCoroutine(MeleeAttack());
             }
@@ -241,15 +244,10 @@ public class MeleeScript : MonoBehaviour
         }
     }
 
+    // Старый прицел отключён – используется единый белый прицел в CombatCanvas
     public virtual void OnGUI()
     {
-        if (crosshair != null)
-        {
-            int num = crosshair.width / 2;
-            int num2 = crosshair.height / 2;
-            Rect position = new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2);
-            GUI.DrawTexture(position, crosshair);
-        }
+        // Прицел не рисуется
     }
 
     public virtual IEnumerator MeleeAttack() { return new _0024MeleeAttack_0024613(this).GetEnumerator(); }

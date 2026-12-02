@@ -1,3 +1,4 @@
+// M_Agent_Regular.cs
 using System;
 using UnityEngine;
 
@@ -138,6 +139,7 @@ public class M_Agent_Regular : MonoBehaviour
 
 	private void InputRotationVector(Vector3 rotation)
 	{
+		// Прямой поворот без Lerp/SmoothDamp: мышь применяется в том же кадре.
 		rotatePlayerInfo.Rotate(rotation.x);
 		camInfo.Rotate(rotation.y);
 		currentMotor.ladder.CamRot = 0f - camInfo.rotationY;

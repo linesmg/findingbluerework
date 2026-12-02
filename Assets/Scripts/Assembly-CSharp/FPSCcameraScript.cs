@@ -16,7 +16,7 @@ public class FPSCcameraScript : MonoBehaviour
     {
         // Безопасный поиск кнопки EZGUI
         GameObject btnObj = GameObject.Find("EZatcBtn");
-        if (btnObj != null) 
+        if (btnObj != null)
             actBtn = btnObj.GetComponent<UIButton>();
 
         // Безопасный поиск контроллера
@@ -41,7 +41,8 @@ public class FPSCcameraScript : MonoBehaviour
             if (usePressed)
             {
                 GameObject gameObject = hitInfo.collider.gameObject;
-                gameObject.BroadcastMessage("Action");
+                if (gameObject != null)
+                    gameObject.BroadcastMessage("Action", SendMessageOptions.DontRequireReceiver);
             }
         }
         else

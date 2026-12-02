@@ -16,9 +16,7 @@ public class ScoreManager : MonoBehaviour
         {
             internal SoundController1 _0024sc_0024452;
             internal ScoreManager _0024self__0024453;
-
             public _0024(ScoreManager self_) { _0024self__0024453 = self_; }
-
             public override bool MoveNext()
             {
                 int num;
@@ -35,7 +33,6 @@ public class ScoreManager : MonoBehaviour
                     case 2:
                         if (_0024self__0024453.SaveScript != null)
                             _0024self__0024453.SaveScript.eventOn = true;
-                        
                         _0024sc_0024452 = _0024self__0024453.gameObject.GetComponent<SoundController1>();
                         if (_0024sc_0024452 != null)
                         {
@@ -47,7 +44,6 @@ public class ScoreManager : MonoBehaviour
                         }
                         if (_0024self__0024453.losetable != null)
                             _0024self__0024453.losetable.transform.position = new Vector3(0f, -486f, -10f);
-                        
                         num = (Yield(3, new WaitForSeconds(0.3f)) ? 1 : 0);
                         break;
                     case 3:
@@ -80,9 +76,7 @@ public class ScoreManager : MonoBehaviour
         internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
         {
             internal ScoreManager _0024self__0024456;
-
             public _0024(ScoreManager self_) { _0024self__0024456 = self_; }
-
             public override bool MoveNext()
             {
                 int state = _state;
@@ -125,11 +119,12 @@ public class ScoreManager : MonoBehaviour
         public override IEnumerator<WaitForSeconds> GetEnumerator() { return new _0024(_0024self__0024457); }
     }
 
-    public static bool EscPaused;
+    public static bool EscPaused => Time.timeScale == 0f;
     public bool onOff;
     public object leveltest;
     public object leveltest2;
     public int fieldScore;
+    public int killedWhitemons;
     public int currentScore;
     public int currentCount;
     private float alphaHit;
@@ -163,34 +158,24 @@ public class ScoreManager : MonoBehaviour
     {
         GameObject ttpObj = GameObject.Find("EZButtonController");
         if (ttpObj != null) ttp = ttpObj.GetComponent<EZButtoncs>();
-
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) SaveScript = saveObj.GetComponent<SaveTool>();
-
         GameObject panel1 = GameObject.Find("Panel1");
         if (panel1 != null) pausetable = panel1.transform;
-
         GameObject panel2 = GameObject.Find("Panel2");
         if (panel2 != null) wintable = panel2.transform;
-
         GameObject panel3 = GameObject.Find("Panel3");
         if (panel3 != null) losetable = panel3.transform;
-
         GameObject goldObj = GameObject.Find("EZ10goldGet");
         if (goldObj != null) goldGet = goldObj.GetComponent<UIButton>();
-
         GameObject scoreObj = GameObject.Find("EZLabelScore");
         if (scoreObj != null) txt = scoreObj.GetComponent<SpriteText>();
-
         GameObject label2Obj = GameObject.Find("EZLabel2");
         if (label2Obj != null) txt2 = label2Obj.GetComponent<SpriteText>();
-
         GameObject star1Obj = GameObject.Find("Star1");
         if (star1Obj != null) star1po = star1Obj.transform;
-
         GameObject star2Obj = GameObject.Find("Star2");
         if (star2Obj != null) star2po = star2Obj.transform;
-
         GameObject star3Obj = GameObject.Find("Star3");
         if (star3Obj != null) star3po = star3Obj.transform;
     }
@@ -200,11 +185,9 @@ public class ScoreManager : MonoBehaviour
         QualitySettings.vSyncCount = 0;
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) SaveScript = saveObj.GetComponent<SaveTool>();
-        
         limitTime = pointsToNextRank * 60;
         SoundController1 soundController = gameObject.GetComponent<SoundController1>();
         if (SaveScript != null) SaveScript.Loadsound();
-        
         if (soundController != null)
         {
             if (SaveScript != null && SaveScript.musicOn == 0) soundController.playIn = true;
@@ -215,13 +198,7 @@ public class ScoreManager : MonoBehaviour
 
     public virtual void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && (EscPaused || !onOff))
-        {
-            SetEscPause(!EscPaused);
-        }
-        
         if (txt2 != null) txt2.Text = string.Empty + currentCount + "/" + pointsToNextRank;
-        
         if (pointcount)
         {
             if (tempscore <= 0f)
@@ -236,7 +213,6 @@ public class ScoreManager : MonoBehaviour
             }
             if (txt != null) txt.Text = string.Empty + displayscore;
         }
-
         if (ttp != null && ttp.btpress8)
         {
             StartCoroutine(pausePopup());
@@ -247,44 +223,38 @@ public class ScoreManager : MonoBehaviour
         }
     }
 
-    public static void SetEscPause(bool pause)
-    {
-        EscPaused = pause;
-        Time.timeScale = pause ? 0f : 1f;
-        Cursor.lockState = pause ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = pause;
-    }
-
     public virtual void OnDestroy()
     {
-        if (EscPaused) SetEscPause(false);
+        if (EscPaused)
+        {
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
-    public virtual void addScore(int value) { fieldScore += value; }
+    public virtual void addScore(int value)
+    {
+        fieldScore += value;
+        if (value < 0) killedWhitemons++;
+    }
 
     public virtual void addCount(int value)
     {
         if (SaveScript != null) SaveScript.LoadScore();
         int hiscoreC = SaveScript != null ? SaveScript.hiscoreC : 0;
         currentCount += value;
-        
         if (currentCount < pointsToNextRank || onOff) return;
-        
         onOff = true;
         LevelSelectUI.CompleteCurrentStage();
         if (SaveScript != null) SaveScript.eventOn = true;
-        
         finishiTime = Time.time;
         spentTime = finishiTime - startTime - pauseSpent;
-        
         if (spentTime < limitTime / 3f) timeScore = 3000;
         else if (spentTime >= limitTime / 3f && spentTime < limitTime / 2f) timeScore = 2000;
         else timeScore = 1000;
-
         currentScore = timeScore + fieldScore;
-        
         if (wintable != null) wintable.transform.position = new Vector3(0f, -486f, -10f);
-        
         SoundController1 soundController = gameObject.GetComponent<SoundController1>();
         if (soundController != null)
         {
@@ -292,24 +262,20 @@ public class ScoreManager : MonoBehaviour
             if (SaveScript != null && SaveScript.musicOn == 0 && soundController.s2Source != null)
                 soundController.s2Source.Play();
         }
-        
         try
         {
             if (ttp != null && ttp.pauseControllers != null)
                 ttp.pauseControllers.ActivatePauseProtocol();
         }
         catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
-
         pointcount = true;
         tempscore = currentScore;
         tempscore2 = currentScore;
-
         if (currentScore >= 2000)
         {
             if (star1 != null && star1po != null) Instantiate(star1, star1po.position, transform.rotation);
             if (star1 != null && star2po != null) Instantiate(star1, star2po.position, transform.rotation);
             if (star1 != null && star3po != null) Instantiate(star1, star3po.position, transform.rotation);
-            
             if (hiscoreC < 2000)
             {
                 if (ttp != null) ttp.getTen();
@@ -325,7 +291,6 @@ public class ScoreManager : MonoBehaviour
         {
             if (star1 != null && star1po != null) Instantiate(star1, star1po.position, transform.rotation);
         }
-
         if (SaveScript != null && currentScore > hiscoreC)
         {
             SaveScript.hiscoreC = currentScore;
@@ -344,7 +309,6 @@ public class ScoreManager : MonoBehaviour
         if (SaveScript != null) SaveScript.eventOn = false;
         if (pausetable != null) pausetable.transform.position = new Vector3(-26f, -2000f, 0f);
         if (ttp != null && ttp.pauseControllers != null) ttp.pauseControllers.DeactivatePauseProtocol();
-        
         onOff = false;
         pauseFinishTime = Time.time;
         pauseSpent += pauseFinishTime - pauseStartTime;
