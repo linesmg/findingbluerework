@@ -1,10 +1,10 @@
-name: Acquire activation file
+name: Acquire Unity License
 
 on:
   workflow_dispatch:
 
 jobs:
-  activation:
+  get-alf:
     runs-on: ubuntu-latest
     container:
       image: unityci/editor:ubuntu-2022.3.62f3-base-3
@@ -13,10 +13,39 @@ jobs:
         run: |
           xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' unity-editor -batchmode -nographics -quit -createManualActivationFile -logfile - || true
           find / -name "*.alf" -exec cp {} . \; 2>/dev/null || true
-          ls -la
 
       - name: Upload alf file
         uses: actions/upload-artifact@v4
         with:
-          name: ManualActivationFile
+          name: alf-file
           path: "*.alf"
+
+  activate-ulf:
+    needs: get-alf
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download alf file
+        uses: actions/download-artifact@v4
+        with:
+          name: alf-file
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Activate license via CLI
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
+        run: |
+          npm install --global unity-license-activate
+          unity-license-activate "$UNITY_EMAIL" "$UNITY_PASSWORD" "$(ls Unity_*.alf)"
+          ls -la
+
+      - name: Upload ulf license
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnityLicense
+          path: "*.ulf"
