@@ -1,9 +1,15 @@
 name: Build iOS IPA
 on:
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run ID для готового Xcode-проекта (оставьте пустым для полной сборки)'
+        required: false
+        default: ''
 
 jobs:
   export-xcode:
+    if: ${{ inputs.run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Free Disk Space
@@ -39,13 +45,24 @@ jobs:
 
   build-ipa:
     needs: export-xcode
+    if: ${{ !cancelled() && (needs.export-xcode.result == 'success' || inputs.run_id != '') }}
     runs-on: macos-15-intel
     steps:
-      - name: Download Xcode Project
+      - name: Download Xcode Project (Current Run)
+        if: ${{ inputs.run_id == '' }}
         uses: actions/download-artifact@v4
         with:
           name: xcode-project
           path: build/iOS
+
+      - name: Download Xcode Project (From Run ID)
+        if: ${{ inputs.run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+          path: build/iOS
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Compile Unsigned IPA
         run: |
