@@ -3,49 +3,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  activate:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Activate Personal License
-        id: activate
-        uses: game-ci/unity-activate@v1
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: 2022.3.62f3
-
-      - name: Save License Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: unity-license
-          path: ${{ steps.activate.outputs.licenseFile }}
-
   build-ios:
-    needs: activate
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Download License Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: unity-license
-          path: .
-
-      - name: Build Unity Xcode Project
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-        run: |
-          ULF_FILE=$(ls *.ulf | head -n 1)
-          export UNITY_LICENSE=$(cat "$ULF_FILE")
-          echo "UNITY_LICENSE<<EOF" >> $GITHUB_ENV
-          cat "$ULF_FILE" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
       - name: Run Unity Builder
         uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: iOS
           unityVersion: 2022.3.62f3
@@ -53,10 +23,11 @@ jobs:
       - name: Compile Unsigned IPA
         run: |
           cd build/iOS/iOS
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build CONFIGURATION_BUILD_DIR=$PWD/out
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build CONFIGURATION_BUILD_DIR=$PWD/out
           mkdir -p Payload
           cp -r out/*.app Payload/
           zip -r FindingBlue_iOS.ipa Payload
+
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
