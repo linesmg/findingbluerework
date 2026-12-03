@@ -12,6 +12,7 @@ jobs:
       - name: Generate activation file
         run: |
           unity-editor -batchmode -nographics -createManualActivationFile -logfile || true
+          find / -name "*.alf" -exec cp {} . \; 2>/dev/null || true
           ls -la
 
       - name: Upload alf file
