@@ -47,6 +47,9 @@ jobs:
     needs: export-xcode
     if: ${{ !cancelled() && (needs.export-xcode.result == 'success' || inputs.run_id != '') }}
     runs-on: macos-15-intel
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Download Xcode Project (Current Run)
         if: ${{ inputs.run_id == '' }}
