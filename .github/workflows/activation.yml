@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Generate activation file
         run: |
-          unity-editor -batchmode -nographics -createManualActivationFile -logfile || true
+          xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' unity-editor -batchmode -nographics -quit -createManualActivationFile -logfile - || true
           find / -name "*.alf" -exec cp {} . \; 2>/dev/null || true
           ls -la
 
