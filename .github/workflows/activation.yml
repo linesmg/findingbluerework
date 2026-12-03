@@ -1,51 +1,31 @@
-name: Acquire Unity License
+name: Grab ULF via Builder
 
 on:
   workflow_dispatch:
 
 jobs:
-  get-alf:
-    runs-on: ubuntu-latest
-    container:
-      image: unityci/editor:ubuntu-2022.3.62f3-base-3
-    steps:
-      - name: Generate activation file
-        run: |
-          xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' unity-editor -batchmode -nographics -quit -createManualActivationFile -logfile - || true
-          find / -name "*.alf" -exec cp {} . \; 2>/dev/null || true
-
-      - name: Upload alf file
-        uses: actions/upload-artifact@v4
-        with:
-          name: alf-file
-          path: "*.alf"
-
-  activate-ulf:
-    needs: get-alf
+  grab-ulf:
     runs-on: ubuntu-latest
     steps:
-      - name: Download alf file
-        uses: actions/download-artifact@v4
-        with:
-          name: alf-file
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Activate license via CLI
+      - name: Run Unity Builder to activate
+        uses: game-ci/unity-builder@v4
+        continue-on-error: true
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
+        with:
+          targetPlatform: StandaloneWindows64
+
+      - name: Find and copy Unity_lic.ulf
         run: |
-          npm install --global unity-license-activate
-          unity-license-activate "$UNITY_EMAIL" "$UNITY_PASSWORD" "$(ls Unity_*.alf)"
+          sudo find / -name "Unity_lic.ulf" -exec cp {} . \; 2>/dev/null || true
           ls -la
 
-      - name: Upload ulf license
+      - name: Upload ULF
         uses: actions/upload-artifact@v4
         with:
           name: UnityLicense
-          path: "*.ulf"
+          path: "Unity_lic.ulf"
