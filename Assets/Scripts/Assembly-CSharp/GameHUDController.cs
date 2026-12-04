@@ -48,7 +48,6 @@ public class GameHUDController : MonoBehaviour
     public Button retryStageButton;
     public Button endMainMenuButton;
 
-    // --- Внутреннее состояние ---
     private int maxHp = 300;
     private int currentHp = 300;
     private bool isPaused;
@@ -68,11 +67,10 @@ public class GameHUDController : MonoBehaviour
     private string cachedWeaponName = string.Empty;
     private readonly Color hpGreen = new Color(0.133f, 0.773f, 0.369f);
     private readonly Color hpRed = new Color(0.937f, 0.267f, 0.267f);
-    private readonly Color starGold = new Color(1f, 0.82f, 0.4f, 1f); // #FFD166
+    private readonly Color starGold = new Color(1f, 0.82f, 0.4f, 1f);
     private static readonly Regex LeadingDigitsRegex = new Regex(@"^\d+", RegexOptions.Compiled);
     private static readonly Regex DigitsRegex = new Regex(@"\d+", RegexOptions.Compiled);
 
-    // Имена стволов по слотам WeaponManager.weaponToSelect
     private static readonly string[] SlotNames =
     {
         "BASEBALL BAT", "PISTOL", "AK-47", "SHOTGUN", "SNIPER RIFLE", "RPG",
@@ -143,6 +141,7 @@ public class GameHUDController : MonoBehaviour
 
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
         if (endStagePanel != null) endStagePanel.SetActive(false);
+
         if (pauseHudButton != null) pauseHudButton.onClick.AddListener(TogglePause);
         if (resumeButton != null) resumeButton.onClick.AddListener(TogglePause);
         if (restartButton != null) restartButton.onClick.AddListener(RestartLevel);
@@ -150,6 +149,7 @@ public class GameHUDController : MonoBehaviour
         if (retryStageButton != null) retryStageButton.onClick.AddListener(RestartLevel);
         if (endMainMenuButton != null) endMainMenuButton.onClick.AddListener(GoToMainMenu);
         if (nextStageButton != null) nextStageButton.onClick.AddListener(GoToNextLevel);
+
         if (pauseSoundSlider != null)
         {
             pauseSoundSlider.minValue = 0f;
@@ -176,6 +176,7 @@ public class GameHUDController : MonoBehaviour
             pauseSensSlider.onValueChanged.AddListener(OnPauseSensChanged);
             UpdateSensLabel(pauseSensSlider.value);
         }
+
         UpdateHealthFromScript();
         UpdateHealthUI();
         ApplyAudioVolumes();
@@ -203,12 +204,15 @@ public class GameHUDController : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
+
         if (Input.GetKeyDown(KeyCode.Escape) && !isGameOver)
         {
             TogglePause();
             return;
         }
+
         if (isPaused || isGameOver) return;
+
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
         UpdateKills();
@@ -238,8 +242,8 @@ public class GameHUDController : MonoBehaviour
         try
         {
             int? hp = ReadIntField(playerScript, playerScript.GetType(), Flags, "hitPoints")
-                      ?? ReadIntField(playerScript, playerScript.GetType(), Flags, "hp")
-                      ?? ReadIntField(playerScript, playerScript.GetType(), Flags, "health");
+                ?? ReadIntField(playerScript, playerScript.GetType(), Flags, "hp")
+                ?? ReadIntField(playerScript, playerScript.GetType(), Flags, "health");
             if (!hp.HasValue) return;
             if (hp.Value > maxHp) maxHp = hp.Value;
             if (maxHp <= 0) maxHp = 300;
@@ -265,6 +269,7 @@ public class GameHUDController : MonoBehaviour
         Component weapon = GetWeaponBehaviour(weaponObj);
         string typeName = weapon != null ? weapon.GetType().Name : string.Empty;
         string prettyName = PrettyWeaponName(slot, weaponObj != null ? weaponObj.name : string.Empty);
+
         if (!string.IsNullOrEmpty(prettyName))
         {
             cachedWeaponName = prettyName;
@@ -274,7 +279,9 @@ public class GameHUDController : MonoBehaviour
         {
             weaponNameText.text = "UNARMED";
         }
+
         if (ammoText == null) return;
+
         bool isMelee = slot == 0 || slot >= 8 ||
                        typeName == "MeleeScript" || typeName == "MeleeScriptFire";
         if (isMelee)
@@ -283,13 +290,15 @@ public class GameHUDController : MonoBehaviour
             ammoText.text = "MELEE";
             return;
         }
-        // "inf" только для реально бесконечных стволов или купленного No Limits
+
+        // Точные ключи No Limits из PreviewLabs.PlayerPrefs
         if (IsNoLimits(slot, typeName))
         {
             cachedAmmo = -1;
             ammoText.text = "inf";
             return;
         }
+
         if (TryGetCurrentAmmo(weapon, typeName, out int cur))
         {
             cachedAmmo = cur;
@@ -327,7 +336,7 @@ public class GameHUDController : MonoBehaviour
         {
             if (c == null || !c.gameObject.activeInHierarchy) continue;
             string tn = c.GetType().Name;
-            if (tn == "WeaponScriptNEW" || tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript")
+            if (tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript")
                 return c.gameObject;
             if ((tn == "MeleeScript" || tn == "MeleeScriptFire") && meleeCandidate == null)
                 meleeCandidate = c.gameObject;
@@ -337,7 +346,7 @@ public class GameHUDController : MonoBehaviour
 
     private static bool IsWeaponType(string tn)
     {
-        return tn == "WeaponScriptNEW" || tn == "SniperScript" || tn == "ShotGunScriptNEW" ||
+        return tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" || tn == "ShotGunScriptNEW" ||
                tn == "GrenadeScript" || tn == "MeleeScript" || tn == "MeleeScriptFire" ||
                tn == "FlameScript" || tn == "FlamerScript";
     }
@@ -356,39 +365,33 @@ public class GameHUDController : MonoBehaviour
         return null;
     }
 
-    // Реальный флаг No Limits конкретного ствола (itemStatus.weaponN / PreviewLabs)
+    // Точные ключи No Limits из PreviewLabs.PlayerPrefs
+    // slot 1 (PISTOL / WeaponScriptNEW)        -> w0 == 3
+    // slot 2 (AK-47  / WeaponScriptNEW1)       -> w1 == 1
+    // slot 3 (SHOTGUN / ShotGunScriptNEW)      -> w2 == 1
+    // slot 4 (SNIPER / SniperScript)           -> w3 == 1
     private bool IsNoLimits(int slot, string typeName)
     {
-        if (slot >= 7) return true; // огнемёт и мечи бесконечны по своей природе
-        int idx = slot - 1;
-        if (idx < 0)
+        if (slot >= 7) return true; // огнемёт и мечи бесконечны по природе
+        try
         {
-            if (typeName == "SniperScript") idx = 3;
-            else if (typeName == "WeaponScriptNEW") idx = 0;
-            else return false;
-        }
-        if (item != null)
-        {
-            switch (idx)
+            switch (slot)
             {
-                case 0: if (item.weapon0 == 1) return true; break;
-                case 1: if (item.weapon1 == 1) return true; break;
-                case 2: if (item.weapon2 == 1) return true; break;
-                case 3: if (item.weapon3 == 1) return true; break;
-                case 4: if (item.weapon4 == 1) return true; break;
-                case 5: if (item.weapon5 == 1) return true; break;
-                case 6: if (item.weapon6 == 1) return true; break;
-                case 7: if (item.weapon7 == 1) return true; break;
-                case 8: if (item.weapon8 == 1) return true; break;
-                case 9: if (item.weapon9 == 1) return true; break;
+                case 1: return PreviewLabs.PlayerPrefs.GetInt("w0", 0) == 3;
+                case 2: return PreviewLabs.PlayerPrefs.GetInt("w1", 0) == 1;
+                case 3: return PreviewLabs.PlayerPrefs.GetInt("w2", 0) == 1;
+                case 4: return PreviewLabs.PlayerPrefs.GetInt("w3", 0) == 1;
             }
+            // фолбэк по типу, если слот не определился
+            if (typeName == "WeaponScriptNEW1") return PreviewLabs.PlayerPrefs.GetInt("w1", 0) == 1;
+            if (typeName == "ShotGunScriptNEW") return PreviewLabs.PlayerPrefs.GetInt("w2", 0) == 1;
+            if (typeName == "SniperScript") return PreviewLabs.PlayerPrefs.GetInt("w3", 0) == 1;
+            if (typeName == "WeaponScriptNEW") return PreviewLabs.PlayerPrefs.GetInt("w0", 0) == 3;
         }
-        try { if (PreviewLabs.PlayerPrefs.GetInt("weapon" + idx, 0) == 1) return true; }
         catch { }
         return false;
     }
 
-    // Только живой счётчик обоймы, никаких bulletsPerMag / magazines
     private bool TryGetCurrentAmmo(Component weapon, string typeName, out int ammo)
     {
         ammo = 0;
@@ -402,7 +405,6 @@ public class GameHUDController : MonoBehaviour
             ammo = Mathf.Max(0, sniper.CurrentAmmo);
             return true;
         }
-        // Дробовик / гранаты: живой счётчик, который сам ствол пишет в свой SpriteText
         string live = ReadSpriteText(weapon);
         if (!string.IsNullOrEmpty(live))
         {
@@ -428,9 +430,9 @@ public class GameHUDController : MonoBehaviour
         {
             Type t = weapon.GetType();
             int? local = ReadIntField(weapon, t, Flags, "bulletsLeft")
-                         ?? ReadIntField(weapon, t, Flags, "currentAmmo")
-                         ?? ReadIntField(weapon, t, Flags, "clipAmmo")
-                         ?? ReadIntField(weapon, t, Flags, "ammo");
+                ?? ReadIntField(weapon, t, Flags, "currentAmmo")
+                ?? ReadIntField(weapon, t, Flags, "clipAmmo")
+                ?? ReadIntField(weapon, t, Flags, "ammo");
             if (local.HasValue)
             {
                 ammo = Mathf.Max(0, local.Value);
@@ -516,7 +518,7 @@ public class GameHUDController : MonoBehaviour
     // ---------------- Финал этапа ----------------
     private static string StarKey(int chap, int stg)
     {
-        return $"Level_{chap}_Stage_{stg}_Stars";
+        return $"Level_{chap}Stage{stg}Stars";
     }
 
     private void TriggerGameOver(bool isWin)
@@ -542,7 +544,6 @@ public class GameHUDController : MonoBehaviour
         }
         else earnedStars = 0;
 
-        // старый рекорд этапа читаем ДО сохранения нового
         string starKey = StarKey(chapter, stage);
         int prevStars = PlayerPrefs.GetInt(starKey, 0);
 
@@ -551,8 +552,6 @@ public class GameHUDController : MonoBehaviour
             endTitleText.text = isWin ? "STAGE CLEAR" : "MISSION FAILED";
             endTitleText.color = isWin ? starGold : hpRed;
         }
-
-        // лишние звёзды не красим, а выключаем
         if (starImages != null)
         {
             for (int i = 0; i < starImages.Length; i++)
@@ -560,10 +559,9 @@ public class GameHUDController : MonoBehaviour
                 if (starImages[i] == null) continue;
                 bool earned = isWin && i < earnedStars;
                 starImages[i].gameObject.SetActive(earned);
-                if (earned) starImages[i].color = new Color(1f, 0.82f, 0.4f, 1f); // #FFD166
+                if (earned) starImages[i].color = new Color(1f, 0.82f, 0.4f, 1f);
             }
         }
-
         if (starsText != null) starsText.text = $"{earnedStars} / 3 STARS";
 
         if (isWin)
@@ -603,7 +601,7 @@ public class GameHUDController : MonoBehaviour
         if (earnedStars > prevStars) PlayerPrefs.SetInt(starKey, earnedStars);
         if (stage < 6)
         {
-            string nextStageKey = $"Level_{chapter}_UnlockedStage";
+            string nextStageKey = $"Level{chapter}_UnlockedStage";
             if (stage + 1 > PlayerPrefs.GetInt(nextStageKey, 1)) PlayerPrefs.SetInt(nextStageKey, stage + 1);
         }
         else if (chapter < 11)

@@ -15,6 +15,8 @@ public class ApplyCombatHudToAllLevels
             return;
         }
 
+        Material defaultSkybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
+
         string[] oldObjectsToDisable = { "Radar", "03EZ GUI Container", "UICamera", "10 Rotate Player Btn", "03LoadingObject" };
         string[] sceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets" });
         int updatedCount = 0;
@@ -24,13 +26,13 @@ public class ApplyCombatHudToAllLevels
             string path = AssetDatabase.GUIDToAssetPath(guid);
             string sceneName = System.IO.Path.GetFileNameWithoutExtension(path);
 
-            // Обрабатываем только боевые сцены s11..s116 (пропускаем главное меню и прочие сцены)
+            // только боевые сцены s11..s116
             if (!sceneName.StartsWith("s") || sceneName.Length < 3 || !char.IsDigit(sceneName[1]))
                 continue;
 
             Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
 
-            // 1. Выключаем старый EZGUI и радар
+            // 1. выключаем старый EZGUI и радар
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 foreach (string oldName in oldObjectsToDisable)
@@ -40,33 +42,54 @@ public class ApplyCombatHudToAllLevels
                 }
             }
 
-            // 2. Если нового CombatCanvas ещё нет — добавляем префаб
+            // 2. новый CombatCanvas
             if (GameObject.Find("CombatCanvas") == null)
             {
                 GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(hudPrefab);
                 instance.name = "CombatCanvas";
             }
 
-                        if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+            if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
             {
                 GameObject es = new GameObject("EventSystem");
                 es.AddComponent<UnityEngine.EventSystems.EventSystem>();
                 es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
             }
 
+            // 3. небо
+            if (RenderSettings.skybox == null)
+            {
+                RenderSettings.skybox = defaultSkybox;
+            }
 
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    Camera[] cams = root.GetComponentsInChildren<Camera>(true);
+                    foreach (Camera c in cams)
+                    {
+                        if (c != null && c.CompareTag("MainCamera"))
+                        {
+                            cam = c;
+                            break;
+                        }
+                    }
+                    if (cam != null) break;
+                }
+            }
+            if (cam != null)
+            {
+                cam.clearFlags = CameraClearFlags.Skybox;
+                EditorUtility.SetDirty(cam);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             updatedCount++;
         }
 
-                    if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
-            {
-                GameObject es = new GameObject("EventSystem");
-                es.AddComponent<UnityEngine.EventSystems.EventSystem>();
-                es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
-            }
-
-
-        EditorUtility.DisplayDialog("Готово!", $"Современный HUD применён к {updatedCount} уровням!", "Отлично");
+        EditorUtility.DisplayDialog("Готово!", $"Современный HUD и небо применены к {updatedCount} уровням!", "Отлично");
     }
 }

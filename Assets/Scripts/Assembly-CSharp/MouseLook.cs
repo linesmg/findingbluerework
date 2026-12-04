@@ -6,9 +6,6 @@ public class MouseLook : MonoBehaviour
     [Tooltip("Базовый множитель чувствительности (умножается на PortSettings.MouseSensitivity).")]
     public float baseSensitivity = 2.0f;
 
-    [Tooltip("Плавность сглаживания поворота. Чем больше — тем плавнее.")]
-    public float smoothing = 10f;
-
     [Tooltip("Ограничение вертикального угла (градусы).")]
     public float minPitch = -80f;
     public float maxPitch = 80f;
@@ -19,16 +16,12 @@ public class MouseLook : MonoBehaviour
 
     private float yaw = 0f;
     private float pitch = 0f;
-    private float currentYaw = 0f;
-    private float currentPitch = 0f;
-
     private bool cursorLocked = false;
 
     private void Awake()
     {
         if (playerBody == null)
         {
-            // Ищем родителя с RigidController или тегом Player
             RigidController rc = GetComponentInParent<RigidController>();
             if (rc != null) playerBody = rc.transform;
             else
@@ -52,16 +45,13 @@ public class MouseLook : MonoBehaviour
 
         if (playerBody != null)
         {
-            Vector3 e = playerBody.eulerAngles;
-            yaw = e.y;
-            currentYaw = yaw;
+            yaw = playerBody.eulerAngles.y;
         }
         if (cameraTransform != null)
         {
             float p = cameraTransform.localEulerAngles.x;
             if (p > 180f) p -= 360f;
             pitch = p;
-            currentPitch = pitch;
         }
 
         LockCursorIfPlaying();
@@ -79,10 +69,13 @@ public class MouseLook : MonoBehaviour
 
     private void Update()
     {
-        // Блокируем курсор, когда идёт игра (не пауза, не конец уровня).
+        // Если MouseLook висит сразу на двух камерах (Main Camera и Weapon Camera),
+        // крутим тело игрока только с основной камеры, чтобы не удваивать скорость.
+        Camera cam = GetComponent<Camera>();
+        if (cam != null && !cam.CompareTag("MainCamera")) return;
+
         LockCursorIfPlaying();
 
-        // Если курсор не заблокирован (пауза, конец уровня, меню) — не вращаем камеру.
         if (Cursor.lockState != CursorLockMode.Locked) return;
         if (Time.timeScale <= 0f) return;
 
@@ -94,26 +87,20 @@ public class MouseLook : MonoBehaviour
         float mouseY = Input.GetAxisRaw("Mouse Y") * baseSensitivity * sens;
 
         yaw += mouseX;
-        pitch -= mouseY;
-        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-
-        // Плавное сглаживание
-        currentYaw = Mathf.Lerp(currentYaw, yaw, Time.unscaledDeltaTime * smoothing);
-        currentPitch = Mathf.Lerp(currentPitch, pitch, Time.unscaledDeltaTime * smoothing);
+        pitch = Mathf.Clamp(pitch - mouseY, minPitch, maxPitch);
 
         if (playerBody != null)
         {
-            playerBody.rotation = Quaternion.Euler(0f, currentYaw, 0f);
+            playerBody.rotation = Quaternion.Euler(0f, yaw, 0f);
         }
         if (cameraTransform != null)
         {
-            cameraTransform.localRotation = Quaternion.Euler(currentPitch, 0f, 0f);
+            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
     }
 
     private void LockCursorIfPlaying()
     {
-        // Курсор блокируется только когда Time.timeScale > 0 (идёт игра, не пауза и не конец уровня).
         if (Time.timeScale > 0f)
         {
             if (!cursorLocked || Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
