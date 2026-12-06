@@ -33,7 +33,7 @@ public class GrenadeScript : MonoBehaviour
 				switch (_state)
 				{
 				default:
-					if (_0024self__0024566.item.weapon5 != 1 && (_0024self__0024566.throwingGrenade || _0024self__0024566.item.a6 <= 0))
+					if (_0024self__0024566.item.weapon5 != 1 && (_0024self__0024566.throwingGrenade || (_0024self__0024566.item.a6 <= 0 && !_0024self__0024566.NoLimits)))
 					{
 						goto case 1;
 					}
@@ -49,7 +49,10 @@ public class GrenadeScript : MonoBehaviour
 					_0024instantGrenade_0024563.AddForce(_0024fwd_0024564 * _0024power_0024565 * _0024self__0024566.throwForce);
 					Physics.IgnoreCollision(_0024instantGrenade_0024563.GetComponent<Collider>(), _0024self__0024566.transform.root.GetComponent<Collider>());
 					Physics.IgnoreCollision(_0024instantGrenade_0024563.GetComponent<Collider>(), GameObject.FindWithTag("Player").transform.root.GetComponent<Collider>());
-					_0024self__0024566.item.a6 = _0024self__0024566.item.a6 - 1;
+					if (!_0024self__0024566.NoLimits)
+					{
+						_0024self__0024566.item.a6 = _0024self__0024566.item.a6 - 1;
+					}
 					num = (Yield(3, new WaitForSeconds(1f)) ? 1 : 0);
 					break;
 				case 3:
@@ -222,6 +225,8 @@ public class GrenadeScript : MonoBehaviour
 
 	public EZButtoncs mbt;
 
+	public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w4") == 1; } }
+
 	public GrenadeScript()
 	{
 		idleAnim = "Idle";
@@ -242,19 +247,25 @@ public class GrenadeScript : MonoBehaviour
 
 	public virtual void Start()
 	{
-		weaponAnim.GetComponent<Animation>()[grenadePull].wrapMode = WrapMode.ClampForever;
+		if (weaponAnim != null)
+		{
+			weaponAnim.GetComponent<Animation>()[grenadePull].wrapMode = WrapMode.ClampForever;
+		}
 	}
 
 	public virtual void Update()
 	{
-		txt.Text = string.Empty + item.a6;
-		if (!selected)
+		if (txt != null)
+		{
+			txt.Text = string.Empty + (NoLimits ? "inf" : item.a6.ToString());
+		}
+		if (!selected || mbt == null)
 		{
 			return;
 		}
 		if (item.weapon5 != 1)
 		{
-			if (item.a6 <= 0 || throwingGrenade)
+			if ((item.a6 <= 0 && !NoLimits) || throwingGrenade)
 			{
 				return;
 			}

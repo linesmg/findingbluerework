@@ -430,6 +430,8 @@ public class FlamerScript : MonoBehaviour
 
 	public EZButtoncs mbt;
 
+	public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w6") == 1; } }
+
 	public FlamerScript()
 	{
 		pelletsPerShot = 10;
@@ -470,7 +472,7 @@ public class FlamerScript : MonoBehaviour
 
 	public virtual void Update()
 	{
-		if (selected)
+		if (selected && mbt != null)
 		{
 			if (mbt.btactive)
 			{
@@ -479,7 +481,10 @@ public class FlamerScript : MonoBehaviour
 			else
 			{
 				sprayOn = false;
-				sprayScript.ToggleActive(false);
+				if (sprayScript != null)
+				{
+					sprayScript.ToggleActive(false);
+				}
 				GetComponent<AudioSource>().Stop();
 				GetComponent<AudioSource>().loop = false;
 			}
@@ -488,7 +493,7 @@ public class FlamerScript : MonoBehaviour
 				StartCoroutine(Reload());
 			}
 		}
-		if (mbt.turnedoff1 && !Input.GetButton("Run") && !reloading)
+		if (mbt != null && mbt.turnedoff1 && !Input.GetButton("Run") && !reloading)
 		{
 			if (!aiming)
 			{
@@ -576,26 +581,6 @@ public class FlamerScript : MonoBehaviour
 		}
 	}
 
-	public virtual void OnGUI()
-	{
-		if (!selected)
-		{
-			return;
-		}
-		GUI.skin = mySkin;
-		GUIStyle gUIStyle = mySkin.customStyles[0];
-		if (crosshair != null)
-		{
-			int num = crosshair.width / 2;
-			int num2 = crosshair.height / 2;
-			Rect position = new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2);
-			if (!aiming)
-			{
-				GUI.DrawTexture(position, crosshair);
-			}
-		}
-	}
-
 	public virtual void Fire()
 	{
 		if (!sprayOn)
@@ -613,9 +598,9 @@ public class FlamerScript : MonoBehaviour
 
 	public virtual void FireShotgun()
 	{
-		if (reloading || bulletsLeft <= 0 || draw)
+		if (reloading || (bulletsLeft <= 0 && !NoLimits) || draw)
 		{
-			if (bulletsLeft == 0)
+			if (bulletsLeft == 0 && !NoLimits)
 			{
 				StartCoroutine(OutOfAmmo());
 			}
@@ -632,7 +617,10 @@ public class FlamerScript : MonoBehaviour
 			{
 				StartCoroutine(FireOneShot());
 			}
-			bulletsLeft--;
+			if (!NoLimits)
+			{
+				bulletsLeft--;
+			}
 			nextFireTime = Time.time + fireRate;
 			KickBack();
 		}
@@ -645,12 +633,28 @@ public class FlamerScript : MonoBehaviour
 
 	public virtual IEnumerator OutOfAmmo()
 	{
-		return new _0024OutOfAmmo_0024553(this).GetEnumerator();
+		if (NoLimits)
+		{
+			yield break;
+		}
+		IEnumerator outRoutine = new _0024OutOfAmmo_0024553(this).GetEnumerator();
+		while (outRoutine.MoveNext())
+		{
+			yield return outRoutine.Current;
+		}
 	}
 
 	public virtual IEnumerator Reload()
 	{
-		return new _0024Reload_0024556(this).GetEnumerator();
+		if (NoLimits)
+		{
+			yield break;
+		}
+		IEnumerator reloadRoutine = new _0024Reload_0024556(this).GetEnumerator();
+		while (reloadRoutine.MoveNext())
+		{
+			yield return reloadRoutine.Current;
+		}
 	}
 
 	public virtual void KickBack()
@@ -666,11 +670,20 @@ public class FlamerScript : MonoBehaviour
 	public virtual void Deselect()
 	{
 		selected = false;
-		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+		if (mainCamera != null)
+		{
+			mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+		}
+		if (weaponCamera != null)
+		{
+			weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+		}
 		base.transform.localPosition = hipPosition;
 		sprayOn = false;
-		sprayScript.ToggleActive(false);
+		if (sprayScript != null)
+		{
+			sprayScript.ToggleActive(false);
+		}
 		GetComponent<AudioSource>().Stop();
 		GetComponent<AudioSource>().loop = false;
 	}

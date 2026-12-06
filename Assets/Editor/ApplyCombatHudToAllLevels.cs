@@ -16,7 +16,6 @@ public class ApplyCombatHudToAllLevels
         }
 
         Material defaultSkybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
-
         string[] oldObjectsToDisable = { "Radar", "03EZ GUI Container", "UICamera", "10 Rotate Player Btn", "03LoadingObject" };
         string[] sceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets" });
         int updatedCount = 0;
@@ -25,14 +24,11 @@ public class ApplyCombatHudToAllLevels
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             string sceneName = System.IO.Path.GetFileNameWithoutExtension(path);
-
-            // только боевые сцены s11..s116
             if (!sceneName.StartsWith("s") || sceneName.Length < 3 || !char.IsDigit(sceneName[1]))
                 continue;
 
             Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
 
-            // 1. выключаем старый EZGUI и радар
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 foreach (string oldName in oldObjectsToDisable)
@@ -42,7 +38,6 @@ public class ApplyCombatHudToAllLevels
                 }
             }
 
-            // 2. новый CombatCanvas
             if (GameObject.Find("CombatCanvas") == null)
             {
                 GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(hudPrefab);
@@ -56,11 +51,8 @@ public class ApplyCombatHudToAllLevels
                 es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
             }
 
-            // 3. небо
             if (RenderSettings.skybox == null)
-            {
                 RenderSettings.skybox = defaultSkybox;
-            }
 
             Camera cam = Camera.main;
             if (cam == null)
@@ -85,11 +77,21 @@ public class ApplyCombatHudToAllLevels
                 EditorUtility.SetDirty(cam);
             }
 
+            // MeshCollider -> convex для некинематических Rigidbody
+            foreach (MeshCollider mc in Object.FindObjectsOfType<MeshCollider>(true))
+            {
+                Rigidbody rb = mc.GetComponent<Rigidbody>();
+                if (rb != null && !rb.isKinematic && !mc.convex)
+                {
+                    mc.convex = true;
+                }
+            }
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             updatedCount++;
         }
 
-        EditorUtility.DisplayDialog("Готово!", $"Современный HUD и небо применены к {updatedCount} уровням!", "Отлично");
+        EditorUtility.DisplayDialog("Готово!", $"Современный HUD, небо и convex-коллайдеры применены к {updatedCount} уровням!", "Отлично");
     }
 }

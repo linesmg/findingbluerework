@@ -590,14 +590,19 @@ public abstract class SpriteRoot : MonoBehaviour, IEZLinkedListItem<ISpriteAnima
 	}
 
 	public virtual void Delete()
-	{
-		deleted = true;
-		if (!managed && Application.isPlaying)
-		{
-			UnityEngine.Object.Destroy(((SpriteMesh)spriteMesh).mesh);
-			((SpriteMesh)spriteMesh).mesh = null;
-		}
-	}
+{
+    deleted = true;
+    if (!managed && Application.isPlaying && spriteMesh != null)
+    {
+        SpriteMesh sm = spriteMesh as SpriteMesh;
+        if (sm != null && sm.mesh != null)
+        {
+            UnityEngine.Object.Destroy(sm.mesh);
+            sm.mesh = null;
+        }
+    }
+}
+
 
 	protected virtual void OnEnable()
 	{

@@ -319,7 +319,10 @@ public class WeaponScript2 : MonoBehaviour
 				IL_0581:
 				_0024self__0024705.PlayAudioClip(_0024self__0024705.soundFire, _0024self__0024705.transform.position, 0.7f);
 				_0024self__0024705.m_LastFrameShot = Time.frameCount;
-				_0024self__0024705.bulletsLeft--;
+				if (!_0024self__0024705.NoLimits)
+				{
+					_0024self__0024705.bulletsLeft--;
+				}
 				YieldDefault(1);
 				goto IL_057a;
 				IL_057a:
@@ -847,6 +850,8 @@ public class WeaponScript2 : MonoBehaviour
 
 	public SpriteText txt;
 
+	public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w5") == 1; } }
+
 	public WeaponScript2()
 	{
 		currentMode = fireMode.semi;
@@ -915,19 +920,29 @@ public class WeaponScript2 : MonoBehaviour
 		{
 			return;
 		}
-		if (firstMode == fireMode.launcher)
+		if (txt != null)
 		{
-			txt.Text = string.Empty + projectiles;
-		}
-		else
-		{
-			txt.Text = "BULLETS:" + bulletsLeft;
+			if (firstMode == fireMode.launcher)
+			{
+				txt.Text = string.Empty + (NoLimits ? "inf" : projectiles.ToString());
+			}
+			else
+			{
+				txt.Text = "BULLETS:" + (NoLimits ? "inf" : bulletsLeft.ToString());
+			}
 		}
 		EZButtoncs eZButtoncs = null;
-		eZButtoncs = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-		if (selected)
+		GameObject ezController = GameObject.Find("EZButtonController");
+		if (ezController != null)
 		{
-			txt.Hide(false);
+			eZButtoncs = (EZButtoncs)ezController.GetComponent("EZButtoncs");
+		}
+		if (selected && eZButtoncs != null)
+		{
+			if (txt != null)
+			{
+				txt.Hide(false);
+			}
 			if (eZButtoncs.btpress)
 			{
 				if (currentMode == fireMode.semi)
@@ -955,10 +970,11 @@ public class WeaponScript2 : MonoBehaviour
 					isFiring = true;
 				}
 			}
-			if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
-			{
-				StartCoroutine(Reload());
-			}
+			// TODO: Multiplayer reload
+			// if (Input.GetButtonDown("Reload") || Input.GetKeyDown(KeyCode.R))
+			// {
+			// 	StartCoroutine(Reload());
+			// }
 		}
 		if (Input.GetButton("Fire2") && !Input.GetButton("Run") && !reloading)
 		{
@@ -1111,9 +1127,9 @@ public class WeaponScript2 : MonoBehaviour
 
 	public virtual void fireSemi()
 	{
-		if (reloading || bulletsLeft <= 0)
+		if (reloading || (bulletsLeft <= 0 && !NoLimits))
 		{
-			if (bulletsLeft == 0)
+			if (bulletsLeft == 0 && !NoLimits)
 			{
 				StartCoroutine(OutOfAmmo());
 			}
@@ -1132,9 +1148,9 @@ public class WeaponScript2 : MonoBehaviour
 
 	public virtual void fireLauncher()
 	{
-		if (reloading || projectiles <= 0)
+		if (reloading || (projectiles <= 0 && !NoLimits))
 		{
-			if (projectiles == 0)
+			if (projectiles == 0 && !NoLimits)
 			{
 				StartCoroutine(OutOfAmmo());
 			}
@@ -1176,12 +1192,18 @@ public class WeaponScript2 : MonoBehaviour
 
 	public virtual void fireProjectile()
 	{
-		if (projectiles >= 1 && !draw && !launcjerReload)
+		if ((projectiles >= 1 || NoLimits) && !draw && !launcjerReload)
 		{
 			Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, launchPosition.transform.position, launchPosition.transform.rotation);
 			rigidbody.velocity = base.transform.TransformDirection(new Vector3(0f, 0f, projectileSpeed));
-			Physics.IgnoreCollision(rigidbody.GetComponent<Collider>(), GameObject.FindWithTag("Player").transform.root.GetComponent<Collider>());
-			projectiles--;
+			if (player != null)
+			{
+				Physics.IgnoreCollision(rigidbody.GetComponent<Collider>(), player.transform.root.GetComponent<Collider>());
+			}
+			if (!NoLimits)
+			{
+				projectiles--;
+			}
 			if (canReloadLauncher)
 			{
 				StartCoroutine(ReloadLauncher());
@@ -1191,12 +1213,28 @@ public class WeaponScript2 : MonoBehaviour
 
 	public virtual IEnumerator OutOfAmmo()
 	{
-		return new _0024OutOfAmmo_0024707(this).GetEnumerator();
+		if (NoLimits)
+		{
+			yield break;
+		}
+		IEnumerator outRoutine = new _0024OutOfAmmo_0024707(this).GetEnumerator();
+		while (outRoutine.MoveNext())
+		{
+			yield return outRoutine.Current;
+		}
 	}
 
 	public virtual IEnumerator ReloadLauncher()
 	{
-		return new _0024ReloadLauncher_0024710(this).GetEnumerator();
+		if (NoLimits)
+		{
+			yield break;
+		}
+		IEnumerator launcherRoutine = new _0024ReloadLauncher_0024710(this).GetEnumerator();
+		while (launcherRoutine.MoveNext())
+		{
+			yield return launcherRoutine.Current;
+		}
 	}
 
 	public virtual IEnumerator DisableProjectileRenderer()
@@ -1208,13 +1246,21 @@ public class WeaponScript2 : MonoBehaviour
 	{
 		if (rocket != null)
 		{
-			rocket.GetComponent<Renderer>().enabled = true;
+			rocket.GetComponent<Renderer>().enabled = NoLimits || projectiles > 0;
 		}
 	}
 
 	public virtual IEnumerator Reload()
 	{
-		return new _0024Reload_0024716(this).GetEnumerator();
+		if (NoLimits)
+		{
+			yield break;
+		}
+		IEnumerator reloadRoutine = new _0024Reload_0024716(this).GetEnumerator();
+		while (reloadRoutine.MoveNext())
+		{
+			yield return reloadRoutine.Current;
+		}
 	}
 
 	public virtual void KickBack()
@@ -1254,17 +1300,23 @@ public class WeaponScript2 : MonoBehaviour
 		selected = false;
 		StopAllCoroutines();
 		ResetWeaponState();
-		mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-		base.transform.localPosition = hipPosition;
-		if (firstMode == fireMode.launcher)
+		if (mainCamera != null)
 		{
-			if (projectiles > 0)
+			mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+		}
+		if (weaponCamera != null)
+		{
+			weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
+		}
+		base.transform.localPosition = hipPosition;
+		if (firstMode == fireMode.launcher && rocket != null)
+		{
+			if (projectiles > 0 || NoLimits)
 			{
 				rocket.GetComponent<Renderer>().enabled = true;
 				launcjerReload = false;
 			}
-			else if (rocket != null && projectiles == 0)
+			else
 			{
 				rocket.GetComponent<Renderer>().enabled = false;
 			}

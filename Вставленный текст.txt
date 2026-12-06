@@ -1,0 +1,1 @@
+rmdir /S /Q "%USERPROFILE%\Desktop\_ForQwen" 2>nul & mkdir "%USERPROFILE%\Desktop\_ForQwen" & copy /Y "Assets\Scripts\Assembly-CSharp\WeaponScriptNEW*.cs" "%USERPROFILE%\Desktop\_ForQwen\" 2>nul & copy /Y "Assets\Scripts\Assembly-CSharp\ShotGun*.cs" "%USERPROFILE%\Desktop\_ForQwen\" 2>nul & explorer "%USERPROFILE%\Desktop\_ForQwen"
