@@ -1,0 +1,83 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run ID для готового Unity-проекта (оставьте пустым для полной сборки)'
+        required: false
+        default: ''
+
+jobs:
+  export-unity:
+    if: ${{ inputs.run_id == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free Disk Space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Run Unity Builder
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: 2022.3.62f3
+
+      - name: Upload Unity Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build
+          path: build/Android
+
+  build-apk:
+    needs: export-unity
+    if: ${{ !cancelled() && (needs.export-unity.result == 'success' || inputs.run_id != '') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download Unity Build (Current Run)
+        if: ${{ inputs.run_id == '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build/Android
+
+      - name: Download Unity Build (From Run ID)
+        if: ${{ inputs.run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build/Android
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rename APK
+        run: |
+          APK=$(find build/Android -name "*.apk" -type f | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "APK не найден!"
+            exit 1
+          fi
+          cp "$APK" FindingBlue_Android.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FindingBlue-Android-APK
+          path: FindingBlue_Android.apk
