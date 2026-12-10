@@ -52,9 +52,13 @@ public class FlamerScript : MonoBehaviour
 					{
 						goto IL_0547;
 					}
-					_0024direction_0024540 = _0024self__0024551.gameObject.transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, 1f));
+					Camera cam = Camera.main;
+					_0024direction_0024540 = cam != null
+					? cam.transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, 1f))
+					: _0024self__0024551.gameObject.transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, UnityEngine.Random.Range(-0.01f, 0.01f) * _0024self__0024551.inacuracy, 1f));
 					_0024hit_0024541 = default(RaycastHit);
-					_0024position_0024542 = _0024self__0024551.transform.parent.position;
+					_0024position_0024542 = cam != null ? cam.transform.position : _0024self__0024551.transform.parent.position;
+
 					if (Physics.Raycast(_0024position_0024542, _0024direction_0024540, out _0024hit_0024541, _0024self__0024551.range, _0024self__0024551.layerMask.value))
 					{
 						_0024contact_0024543 = _0024hit_0024541.point + _0024hit_0024541.normal * 0.015f;
@@ -119,8 +123,8 @@ public class FlamerScript : MonoBehaviour
 					_0024self__0024551.GetComponent<AudioSource>().Play();
 				}
 				_0024self__0024551.m_LastFrameShot = Time.frameCount;
-				_0024self__0024551.weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire");
-				_0024self__0024551.weaponAnim.GetComponent<Animation>().Play("ShotgunFire");
+			//  _0024self__0024551.weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire");
+			//	_0024self__0024551.weaponAnim.GetComponent<Animation>().Play("ShotgunFire");
 				YieldDefault(1);
 				goto IL_0547;
 				IL_0547:
@@ -441,7 +445,7 @@ public class FlamerScript : MonoBehaviour
 		fireRate = 0.1f;
 		reloadTime = 3f;
 		drawTime = 1.5f;
-		range = 250f;
+		range = 8.5f;
 		force = 200f;
 		inacuracy = 0.2f;
 		aimSpeed = 0.25f;
@@ -452,29 +456,31 @@ public class FlamerScript : MonoBehaviour
 		kickSideways = 0.5f;
 	}
 
-	public virtual void Awake()
+		public virtual void Awake()
 	{
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-		sprayScript = (SprayScript)sprayObj.GetComponent(typeof(SprayScript));
-		sprayScript.isActive = false;
-		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
+		GameObject stObj = GameObject.Find("SaveTool");
+		if (stObj != null) stScript = stObj.GetComponent<SaveTool>();
+
+		GameObject mbtObj = GameObject.Find("EZButtonController");
+		if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
 	}
 
 	public virtual void Start()
 	{
-		weaponCamera = GameObject.FindWithTag("WeaponCamera");
-		mainCamera = GameObject.FindWithTag("MainCamera");
-		muzzleFlash.enabled = false;
-		muzzleLight.enabled = false;
+		weaponCamera = GameObject.Find("Weapon Camera");
+		mainCamera = Camera.main != null ? Camera.main.gameObject : GameObject.Find("Main Camera");
+		if (muzzleFlash != null) muzzleFlash.enabled = false;
+		if (muzzleLight != null) muzzleLight.enabled = false;
 		bulletsLeft = bulletsPerMag;
 		aiming = false;
 	}
 
 	public virtual void Update()
 	{
-		if (selected && mbt != null)
+		if (selected && Time.timeScale > 0f)
 		{
-			if (mbt.btactive)
+			bool fireHeld = Input.GetMouseButton(0) || (mbt != null && mbt.btactive);
+			if (fireHeld)
 			{
 				Fire();
 			}
@@ -485,86 +491,35 @@ public class FlamerScript : MonoBehaviour
 				{
 					sprayScript.ToggleActive(false);
 				}
-				GetComponent<AudioSource>().Stop();
-				GetComponent<AudioSource>().loop = false;
-			}
-			if (Input.GetButtonDown("Reload"))
-			{
-				StartCoroutine(Reload());
-			}
-		}
-		if (mbt != null && mbt.turnedoff1 && !Input.GetButton("Run") && !reloading)
-		{
-			if (!aiming)
-			{
-				aiming = true;
-				curVect = aimPosition - base.transform.localPosition;
-			}
-			if (base.transform.localPosition != aimPosition && aiming)
-			{
-				if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, aimPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
+				AudioSource src = GetComponent<AudioSource>();
+				if (src != null)
 				{
-					base.transform.localPosition = aimPosition;
-				}
-				else
-				{
-					base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
+					src.Stop();
+					src.loop = false;
 				}
 			}
+			// TODO: Multiplayer reload
+			// if (Input.GetButtonDown("Reload")) { StartCoroutine(Reload()); }
 		}
-		else
-		{
-			if (aiming)
-			{
-				aiming = false;
-				curVect = hipPosition - base.transform.localPosition;
-				Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
-				int i = 0;
-				Component[] array = componentsInChildren;
-				for (int num = array.Length; i < num; i++)
-				{
-					if (((Renderer)array[i]).name != "muzzle_flash")
-					{
-						((Renderer)array[i]).GetComponent<Renderer>().enabled = true;
-					}
-				}
-			}
-			if (!(Mathf.Abs(Vector3.Distance(base.transform.localPosition, hipPosition)) >= curVect.magnitude / aimSpeed * Time.deltaTime))
-			{
-				base.transform.localPosition = hipPosition;
-			}
-			else
-			{
-				base.transform.localPosition += curVect / aimSpeed * Time.deltaTime;
-			}
-		}
+
+		// Отключаем смещение рук к лицу при прицеливании — держим hipPosition
 		if (aiming)
 		{
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView - (float)FOV * Time.deltaTime / zoomSpeed;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView >= (float)FOV))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = FOV;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView - 40f * Time.deltaTime / zoomSpeed;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView >= 40f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 40f;
-			}
+			aiming = false;
+			curVect = hipPosition - base.transform.localPosition;
 		}
-		else
+		base.transform.localPosition = hipPosition;
+
+		if (mainCamera != null && mainCamera.GetComponent<Camera>() != null)
 		{
-			mainCamera.GetComponent<Camera>().fieldOfView = mainCamera.GetComponent<Camera>().fieldOfView + 60f * Time.deltaTime / 0.5f;
-			if (!(mainCamera.GetComponent<Camera>().fieldOfView <= 60f))
-			{
-				mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-			}
-			weaponCamera.GetComponent<Camera>().fieldOfView = weaponCamera.GetComponent<Camera>().fieldOfView + 50f * Time.deltaTime / 0.5f;
-			if (!(weaponCamera.GetComponent<Camera>().fieldOfView <= 50f))
-			{
-				weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
-			}
+			mainCamera.GetComponent<Camera>().fieldOfView = 60f;
+		}
+		if (weaponCamera != null && weaponCamera.GetComponent<Camera>() != null)
+		{
+			weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
 		}
 	}
+
 
 	public virtual void LateUpdate()
 	{
@@ -581,20 +536,65 @@ public class FlamerScript : MonoBehaviour
 		}
 	}
 
+				private float nextBurnTime;
+
 	public virtual void Fire()
 	{
 		if (!sprayOn)
 		{
 			sprayOn = true;
-			sprayScript.ToggleActive(true);
-			if (stScript.soundOn == 0)
+			if (sprayObj != null && !sprayObj.activeSelf) sprayObj.SetActive(true);
+			if (sprayScript != null) sprayScript.ToggleActive(true);
+			if (stScript == null || stScript.soundOn == 0)
 			{
-				GetComponent<AudioSource>().clip = fireSound;
-				GetComponent<AudioSource>().Play();
-				GetComponent<AudioSource>().loop = true;
+				AudioSource src = GetComponent<AudioSource>();
+				if (src != null)
+				{
+					src.clip = fireSound;
+					src.loop = true;
+					src.Play();
+				}
+			}
+		}
+
+		// Плавный урон огнём раз в 0.15 сек только на дистанции 7.5 метров без дырок от пуль
+		if (Time.time >= nextBurnTime)
+		{
+			nextBurnTime = Time.time + 0.15f;
+			Camera cam = Camera.main;
+			if (cam != null)
+			{
+				RaycastHit hit;
+				if (Physics.SphereCast(cam.transform.position, 0.45f, cam.transform.forward, out hit, 7.5f, layerMask.value))
+				{
+					if (hit.collider != null && hit.transform.tag != "Player")
+					{
+						hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+					}
+				}
+			}
+		}
+
+		// Плавный урон огнём раз в 0.15 сек только на дистанции 7.5 метров без дырок от пуль
+		if (Time.time >= nextBurnTime)
+		{
+			nextBurnTime = Time.time + 0.15f;
+			Camera cam = Camera.main;
+			if (cam != null)
+			{
+				RaycastHit hit;
+				if (Physics.SphereCast(cam.transform.position, 0.45f, cam.transform.forward, out hit, 7.5f, layerMask.value))
+				{
+					if (hit.collider != null && hit.transform.tag != "Player")
+					{
+						hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+					}
+				}
 			}
 		}
 	}
+
+
 
 	public virtual void FireShotgun()
 	{
@@ -622,7 +622,7 @@ public class FlamerScript : MonoBehaviour
 				bulletsLeft--;
 			}
 			nextFireTime = Time.time + fireRate;
-			KickBack();
+		//  KickBack();
 		}
 	}
 

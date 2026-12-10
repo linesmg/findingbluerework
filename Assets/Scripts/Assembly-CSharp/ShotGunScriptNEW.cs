@@ -17,15 +17,27 @@ private GameObject weaponCamera; private GameObject mainCamera; private Camera m
 [HideInInspector] public bool selected; public GUISkin mySkin; public Transform kickGO; public float kickUpside = 0.5f; public float kickSideways = 0.5f;
 public Texture2D crosshair; public SpriteText txt; private SaveTool stScript; public itemStatus item; public EZButtoncs mbt; private GameObject player;
 public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w2") == 1; } }
+
+// Cached tracer material (no per-shot Material leak)
+private static Material cachedTracerMaterial;
+private static Material GetTracerMaterial()
+{
+    if (cachedTracerMaterial == null)
+    {
+        Shader s = Shader.Find("Sprites/Default");
+        cachedTracerMaterial = new Material(s);
+    }
+    return cachedTracerMaterial;
+}
+
 private Camera GetMainCamera()
 {
-    if (Camera.main != null) return Camera.main;
     Camera[] cams = FindObjectsOfType<Camera>();
     foreach (Camera c in cams)
     {
-        if (c != null && c.name != "Weapon Camera" && c.name != "UICamera") return c;
+        if (c != null && c.name != "WeaponCamera" && c.name != "Weapon Camera" && c.name != "UICamera") return c;
     }
-    return null;
+    return Camera.main;
 }
 private Transform GetMuzzleTransform()
 {
@@ -51,7 +63,8 @@ public virtual void Awake()
 }
 public virtual void Start()
 {
-    weaponCamera = GameObject.Find("WeaponCamera"); mainCamera = GameObject.Find("MainCamera");
+    weaponCamera = GameObject.Find("Weapon Camera");
+    mainCamera = GameObject.Find("Main Camera");
     if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>(); if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
     if (muzzleFlash != null) muzzleFlash.enabled = false; if (muzzleLight != null) muzzleLight.enabled = false; aiming = false;
 }
@@ -93,46 +106,124 @@ public virtual void FireShotgun()
 }
 public virtual IEnumerator FireOneShot()
 {
-    float spreadMultiplier = GetSpreadMultiplier();
     Camera cam = GetMainCamera();
     if (cam == null) yield break;
-    Vector3 camPos = cam.transform.position;
-    Vector3 baseDir = cam.transform.forward;
-    Vector3 spread = new Vector3(UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier, UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier, 0f);
-    Vector3 direction = (baseDir + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
-    RaycastHit hit = default(RaycastHit); Vector3 position = camPos;
-    if (Physics.Raycast(position, direction, out hit, range, layerMask.value))
-    {
-        Vector3 contact = hit.point; Quaternion rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
-        if (hit.rigidbody && hit.transform.tag != "Player") hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
-        string tag = hit.transform.tag; GameObject decal = null;
-        if (tag == "Untagged") decal = untagged; else if (tag == "Concrete") decal = Concrete; else if (tag == "Wood") decal = Wood; else if (tag == "Metal" || tag == "Vehicle") decal = Metal; else if (tag == "Dirt") decal = Dirt;
-        if (decal != null) { GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation); if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); hole.transform.parent = hit.transform; }
-        else if (tag == "canBeUsed") { if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); }
-        else if (tag == "Enemy") { if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); yield return new WaitForSeconds(0.03f); if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation); RaycastHit hit2; if (Physics.Raycast(position, direction, out hit2, range, layerMask.value) && hit2.rigidbody) hit2.rigidbody.AddForceAtPosition(force * direction, hit2.point); }
-    }
-    SpawnTracer(direction, hit);
-    if (GetComponent<AudioSource>() && (stScript == null || stScript.soundOn == 0)) { GetComponent<AudioSource>().clip = soundFire; GetComponent<AudioSource>().Play(); }
-    m_LastFrameShot = Time.frameCount; weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire"); weaponAnim.GetComponent<Animation>().Play("ShotgunFire");
-}
-private void SpawnTracer(Vector3 direction, RaycastHit hit)
-{
+    Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+    Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value) ? aimHit.point : aimRay.GetPoint(100f);
     Transform muzzle = GetMuzzleTransform();
-    Vector3 start = muzzle != null ? muzzle.position : transform.position;
-    Vector3 end = hit.collider != null ? hit.point : start + direction * 60f;
-    GameObject lineObj = new GameObject("Tracer");
-    LineRenderer lr = lineObj.AddComponent<LineRenderer>();
-    lr.material = new Material(Shader.Find("Sprites/Default"));
-    lr.startColor = new Color(1f, 0.94f, 0.72f, 0.22f); lr.endColor = new Color(1f, 0.94f, 0.72f, 0.22f);
-    lr.startWidth = 0.012f; lr.endWidth = 0.004f; lr.positionCount = 2;
-    lr.SetPosition(0, start); lr.SetPosition(1, end);
-    UnityEngine.Object.Destroy(lineObj, 0.055f);
+    Vector3 barrelPos = muzzle != null ? muzzle.position : cam.transform.position + cam.transform.right * 0.16f - cam.transform.up * 0.14f + cam.transform.forward * 0.45f;
+    float spreadMultiplier = GetSpreadMultiplier();
+    Vector3 spread = new Vector3(
+        UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier,
+        UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier, 0f);
+    Vector3 dirFromBarrel = (targetPoint - barrelPos).normalized;
+    dirFromBarrel = (dirFromBarrel + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
+    RaycastHit hit = default(RaycastHit);
+    if (Physics.Raycast(barrelPos, dirFromBarrel, out hit, range, layerMask.value))
+    {
+        Vector3 contact = hit.point + hit.normal * UnityEngine.Random.Range(0.012f, 0.032f);
+        Quaternion rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
+        if (hit.rigidbody != null && hit.transform.tag != "Player") 
+            hit.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit.point);
+        string tag = hit.transform.tag; 
+        GameObject decal = null;
+        if (tag == "Untagged") decal = untagged; 
+        else if (tag == "Concrete") decal = Concrete; 
+        else if (tag == "Wood") decal = Wood; 
+        else if (tag == "Metal" || tag == "Vehicle") decal = Metal; 
+        else if (tag == "Dirt") decal = Dirt;
+        if (decal != null) { 
+            GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation); 
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
+            hole.transform.parent = hit.transform; 
+        }
+        else if (tag == "canBeUsed") { 
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
+        }
+        else if (tag == "Enemy") { 
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
+            yield return new WaitForSeconds(0.03f); 
+            if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation); 
+            RaycastHit hit2; 
+            if (Physics.Raycast(cam.transform.position, dirFromBarrel, out hit2, range, layerMask.value) && hit2.rigidbody != null)
+                hit2.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit2.point); 
+        }
+    }
+
+    // --- Tracer from muzzle (CS2 style) ---
+    Vector3 endPoint = hit.collider != null ? hit.point : barrelPos + dirFromBarrel * range;
+    Vector3 start = barrelPos;
+    if (muzzle != null)
+    {
+        GameObject weaponCamObj = GameObject.Find("Weapon Camera");
+        Camera weaponCamLocal = weaponCamObj != null ? weaponCamObj.GetComponent<Camera>() : null;
+        if (weaponCamLocal != null)
+        {
+            Vector3 sp = weaponCamLocal.WorldToScreenPoint(muzzle.position);
+            sp.z = 0.85f;
+            start = cam.ScreenToWorldPoint(sp);
+        }
+        else { start = muzzle.position; }
+    }
+    StartCoroutine(SpawnBulletTracer(start, endPoint));
+
+    if (GetComponent<AudioSource>() != null && (stScript == null || stScript.soundOn == 0)) { 
+        GetComponent<AudioSource>().clip = soundFire; 
+        GetComponent<AudioSource>().Play(); 
+    }
+    m_LastFrameShot = Time.frameCount; 
+    weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire"); 
+    weaponAnim.GetComponent<Animation>().Play("ShotgunFire");
 }
-private float GetSpreadMultiplier()
+
+private IEnumerator SpawnBulletTracer(Vector3 start, Vector3 end)
 {
-    if (aiming) return 0.5f;
+    const float tracerLength = 2f;
+    const float tracerSpeed = 220f;
+    const float fadeTime = 0.06f;
+    float distance = Vector3.Distance(start, end);
+    if (distance < 0.01f) yield break;
+
+    GameObject tracerObj = new GameObject("BulletTracer");
+    LineRenderer lr = tracerObj.AddComponent<LineRenderer>();
+    lr.material = GetTracerMaterial();
+    Color headColor = new Color(1f, 0.94f, 0.72f, 1f);
+    Color tailColor = new Color(1f, 0.94f, 0.72f, 0.85f);
+    lr.startColor = headColor; lr.endColor = tailColor;
+    lr.startWidth = 0.015f; lr.endWidth = 0.005f;
+    lr.positionCount = 2;
+
+    Vector3 dir = (end - start).normalized;
+    Vector3 headPos = start;
+    while (Vector3.Dot(headPos - start, dir) < distance)
+    {
+        headPos += dir * tracerSpeed * Time.deltaTime;
+        Vector3 tailPos = headPos - dir * tracerLength;
+        if (Vector3.Dot(tailPos - start, dir) < 0f) tailPos = start;
+        lr.SetPosition(0, tailPos); lr.SetPosition(1, headPos);
+        yield return null;
+    }
+    lr.SetPosition(0, end - dir * tracerLength); lr.SetPosition(1, end);
+
+    float t = 0f;
+    while (t < fadeTime)
+    {
+        t += Time.deltaTime;
+        float a = 1f - Mathf.Clamp01(t / fadeTime);
+        lr.startColor = new Color(headColor.r, headColor.g, headColor.b, headColor.a * a);
+        lr.endColor = new Color(tailColor.r, tailColor.g, tailColor.b, tailColor.a * a);
+        yield return null;
+    }
+    UnityEngine.Object.Destroy(tracerObj);
+}
+
+private float GetSpreadMultiplier() {
     Rigidbody rb = player != null ? player.GetComponent<Rigidbody>() : null;
-    if (rb != null) { if (Mathf.Abs(rb.velocity.y) > 0.5f) return 3.0f; if (rb.velocity.magnitude > 1f) return 1.8f; }
+    bool inAir = rb != null && Mathf.Abs(rb.velocity.y) > 0.5f;
+    bool moving = rb != null && rb.velocity.magnitude > 1f;
+    if (inAir) return 3.5f;
+    if (moving) return 1.8f;
+    if (aiming) return 0.5f;
     return 1f;
 }
 public virtual IEnumerator OutOfAmmo()
@@ -156,7 +247,12 @@ public virtual IEnumerator Reload()
     }
     reloading = false;
 }
-public virtual void KickBack() { if (kickGO != null) kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f)); }
+public virtual void KickBack()
+{
+    if (kickGO != null)
+        kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
+}
+
 public virtual IEnumerator DrawWeapon() { draw = true; if (stScript == null || stScript.soundOn == 0) { GetComponent<AudioSource>().clip = soundDraw; GetComponent<AudioSource>().Play(); } weaponAnim.GetComponent<Animation>().Play("Draw", PlayMode.StopAll); yield return new WaitForSeconds(drawTime); draw = false; reloading = false; selected = true; }
 public virtual void OnDisable() { StopAllCoroutines(); ResetWeaponState(); Camera cam = GetMainCamera(); if (cam != null) cam.fieldOfView = 60f; }
 private void ResetWeaponState() { selected = false; reloading = false; draw = false; aiming = false; nextFireTime = 0f; base.transform.localPosition = hipPosition; base.transform.localRotation = startLocalRotation; }

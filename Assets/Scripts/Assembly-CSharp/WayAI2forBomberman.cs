@@ -29,7 +29,7 @@ public class WayAI2forBomberman : MonoBehaviour
 					if (state != 1)
 					{
 						_0024self__00241032.onOff = true;
-						_0024self__00241032.anim.GetComponent<Animation>().CrossFade(_0024self__00241032.idleAnim);
+						_0024self__00241032.SafeCrossFade(_0024self__00241032.idleAnim);
 						_0024self__00241032.sc.playIn = false;
 						num = (Yield(2, new WaitForSeconds(_0024self__00241032.idleTime)) ? 1 : 0);
 						goto IL_00d1;
@@ -37,7 +37,7 @@ public class WayAI2forBomberman : MonoBehaviour
 				}
 				else
 				{
-					_0024self__00241032.anim.GetComponent<Animation>().CrossFade(_0024self__00241032.walkAnim);
+					_0024self__00241032.SafeCrossFade(_0024self__00241032.walkAnim);
 					_0024self__00241032.sc.playIn = true;
 					_0024self__00241032.onOff = false;
 					YieldDefault(1);
@@ -88,14 +88,14 @@ public class WayAI2forBomberman : MonoBehaviour
 					if (!_0024self__00241035.turnOn)
 					{
 						_0024self__00241035.turnOn = true;
-						_0024self__00241035.ex.Hide(false);
+						if (_0024self__00241035.ex != null) _0024self__00241035.ex.Hide(false);
 						num = (Yield(2, new WaitForSeconds(0.4f)) ? 1 : 0);
 						goto IL_0099;
 					}
 				}
 				else
 				{
-					_0024self__00241035.ex.Hide(true);
+					if (_0024self__00241035.ex != null) _0024self__00241035.ex.Hide(true);
 				}
 				YieldDefault(1);
 				goto IL_0085;
@@ -202,18 +202,55 @@ public class WayAI2forBomberman : MonoBehaviour
 
 	public virtual void Awake()
 	{
-		target = GameObject.FindWithTag("Player").transform;
+		GameObject p = GameObject.Find("Player");
+		if (p != null) target = p.transform;
 		myTransform = base.transform;
-		anim.GetComponent<Animation>().wrapMode = WrapMode.Loop;
+		if (anim != null && anim.GetComponent<Animation>() != null)
+		{
+			anim.GetComponent<Animation>().wrapMode = WrapMode.Loop;
+		}
 	}
 
 	public virtual void Start()
 	{
-		myTransform.position = wayPoint.StartPosition();
+		if (wayPoint != null) myTransform.position = wayPoint.StartPosition();
+		EnsureClips();
+	}
+
+	private void EnsureClips()
+	{
+		if (anim == null) return;
+		Animation a = anim.GetComponent<Animation>();
+		if (a == null) return;
+		if (a.GetClip(walkAnim) == null) walkAnim = FindFallbackClip(a);
+		if (a.GetClip(attackAnim) == null) attackAnim = FindFallbackClip(a);
+	}
+
+	private string FindFallbackClip(Animation a)
+	{
+		string[] fallbacks = { "Run", "Walk", "walk", "run" };
+		foreach (string fb in fallbacks)
+		{
+			if (a.GetClip(fb) != null) return fb;
+		}
+		foreach (AnimationState state in a)
+		{
+			if (state != null && !string.IsNullOrEmpty(state.name)) return state.name;
+		}
+		if (a.clip != null) return a.clip.name;
+		return idleAnim;
+	}
+
+	private void SafeCrossFade(string clipName)
+	{
+		if (anim == null || string.IsNullOrEmpty(clipName)) return;
+		Animation a = anim.GetComponent<Animation>();
+		if (a != null && a.GetClip(clipName) != null) a.CrossFade(clipName);
 	}
 
 	public virtual void Update()
 	{
+		if (target == null) return;
 		float magnitude = (target.position - myTransform.position).magnitude;
 		if (chasing)
 		{
@@ -225,14 +262,18 @@ public class WayAI2forBomberman : MonoBehaviour
 			if (!(magnitude <= (float)dontComeCloserRange))
 			{
 				moveSpeed = runSpeed;
-				anim.GetComponent<Animation>().CrossFade(walkAnim);
+				SafeCrossFade(walkAnim);
 				sc.playIn = true;
 			}
 			else
 			{
 				moveSpeed = 0f;
-				anim.GetComponent<Animation>()[idleAnim].speed = 0.4f;
-				anim.GetComponent<Animation>().CrossFade(idleAnim);
+				if (anim != null)
+				{
+					Animation a = anim.GetComponent<Animation>();
+					if (a != null && a.GetClip(idleAnim) != null) a[idleAnim].speed = 0.4f;
+				}
+				SafeCrossFade(idleAnim);
 				sc.playIn = false;
 			}
 			myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;

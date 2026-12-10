@@ -1,95 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Boo.Lang;
 using UnityEngine;
-using UnityScript.Lang;
 
 [Serializable]
 public class WeaponManager : MonoBehaviour
 {
-    [Serializable]
-    internal sealed class _0024addStickGrenades_0024444 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal GrenadeScript _0024stickGrenade_0024445;
-            internal WeaponManager _0024self__0024446;
-
-            public _0024(WeaponManager self_) { _0024self__0024446 = self_; }
-
-            public override bool MoveNext()
-            {
-                int state = _state;
-                int num;
-                if (state != 2)
-                {
-                    if (state != 1)
-                    {
-                        num = (Yield(2, new WaitForSeconds(0.5f)) ? 1 : 0);
-                        goto IL_0094;
-                    }
-                }
-                else
-                {
-                    _0024stickGrenade_0024445 = (GrenadeScript)_0024self__0024446.weaponsInGame[8].gameObject.transform.GetComponent("GrenadeScript");
-                    if (_0024stickGrenade_0024445 != null)
-                        _0024self__0024446.StartCoroutine(_0024stickGrenade_0024445.DrawWeapon());
-                    YieldDefault(1);
-                }
-                num = 0;
-                goto IL_0094;
-                IL_0094:
-                return (byte)num != 0;
-            }
-        }
-
-        internal WeaponManager _0024self__0024447;
-        public _0024addStickGrenades_0024444(WeaponManager self_) { _0024self__0024447 = self_; }
-        public override IEnumerator<WaitForSeconds> GetEnumerator() { return new _0024(_0024self__0024447); }
-    }
-
-    [Serializable]
-    internal sealed class _0024Wait_0024448 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal WeaponManager _0024self__0024449;
-
-            public _0024(WeaponManager self_) { _0024self__0024449 = self_; }
-
-            public override bool MoveNext()
-            {
-                int num;
-                switch (_state)
-                {
-                    default:
-                        _0024self__0024449.canSwitch = false;
-                        num = (Yield(2, new WaitForSeconds(_0024self__0024449.switchWeaponTime)) ? 1 : 0);
-                        break;
-                    case 2:
-                        _0024self__0024449.SelectWeapon(_0024self__0024449.weaponToSelect);
-                        num = (Yield(3, new WaitForSeconds(_0024self__0024449.switchWeaponTime)) ? 1 : 0);
-                        break;
-                    case 3:
-                        _0024self__0024449.canSwitch = true;
-                        YieldDefault(1);
-                        goto case 1;
-                    case 1:
-                        num = 0;
-                        break;
-                }
-                return (byte)num != 0;
-            }
-        }
-
-        internal WeaponManager _0024self__0024450;
-        public _0024Wait_0024448(WeaponManager self_) { _0024self__0024450 = self_; }
-        public override IEnumerator<WaitForSeconds> GetEnumerator() { return new _0024(_0024self__0024450); }
-    }
-
     public UIStateToggleBtn aimBtn;
     public GameObject[] weaponsInUse;
     public GameObject[] weaponsInGame;
@@ -113,33 +29,9 @@ public class WeaponManager : MonoBehaviour
     private string notes;
     private string note;
     private string note2;
-    public bool eqmt1;
-    public bool eqmt2;
-    public bool eqmt3;
-    public bool eqmt4;
-    public bool eqmt5;
-    public bool eqmt6;
-    public bool eqmt7;
-    public bool eqmt8;
-    public bool eqmt9;
-    public bool eqmt10;
-    public SpriteText txtBullet;
-    public SpriteText txtBullet2;
-    public SpriteText txtBullet3;
-    public SpriteText txtBullet4;
-    public SpriteText txtBullet5;
-    public SpriteText txtBullet6;
-    public UIButton nolimitIcon;
-    public UIButton iconPistol;
-    public UIButton iconAK47;
-    public UIButton iconShotgun;
-    public UIButton iconSniper;
-    public UIButton iconRPG;
-    public UIButton iconGrenade;
-    public UIButton iconFlamer;
-    public UIButton iconFiresword;
-    public UIButton iconIcesword;
-    public UIButton iconLasersword;
+    public bool eqmt1, eqmt2, eqmt3, eqmt4, eqmt5, eqmt6, eqmt7, eqmt8, eqmt9, eqmt10;
+    public SpriteText txtBullet, txtBullet2, txtBullet3, txtBullet4, txtBullet5, txtBullet6;
+    public UIButton nolimitIcon, iconPistol, iconAK47, iconShotgun, iconSniper, iconRPG, iconGrenade, iconFlamer, iconFiresword, iconIcesword, iconLasersword;
     public itemStatus item;
     public EZButtoncs mbt;
 
@@ -182,19 +74,19 @@ public class WeaponManager : MonoBehaviour
             if (item.weapon8 != 0) eqmt9 = true;
             if (item.weapon9 != 0) eqmt10 = true;
         }
+
+        // ВОЗВРАЩАЕМ БИТУ! Слот 0 - это всегда бита/кулаки.
         weaponToSelect = 0;
         DeselectWeapon();
     }
 
     public virtual void Update()
     {
-        if (weaponToSelect == 1) { }
-
         int num = PressedNumberKey();
         if (num >= 0 && canSwitch)
         {
             int num2 = 0;
-            for (int i = 0; i < Extensions.get_length(weaponsInUse); i++)
+            for (int i = 0; i < weaponsInUse.Length; i++)
             {
                 if (!OwnsSlot(i)) continue;
                 if (num2 == num)
@@ -503,13 +395,13 @@ public class WeaponManager : MonoBehaviour
             if (weaponToSelect == 8 && !eqmt8) weaponToSelect++;
             if (weaponToSelect == 9 && !eqmt9) weaponToSelect++;
             if (weaponToSelect == 10 && !eqmt10) weaponToSelect++;
-            if (weaponToSelect > Extensions.get_length(weaponsInUse) - 1) weaponToSelect = 0;
+            if (weaponToSelect > weaponsInUse.Length - 1) weaponToSelect = 0;
             DeselectWeapon();
         }
 
         Vector3 position = base.transform.parent.position;
         Vector3 direction = base.transform.TransformDirection(Vector3.forward);
-        
+
         if (Physics.Raycast(position, direction, out hit, distance, layerMaskWeapon.value))
         {
             WeaponIndex weaponIndex = (WeaponIndex)hit.transform.GetComponent("WeaponIndex");
@@ -714,7 +606,16 @@ public class WeaponManager : MonoBehaviour
 
     public virtual IEnumerator addStickGrenades(int amount)
     {
-        return new _0024addStickGrenades_0024444(this).GetEnumerator();
+        yield return new WaitForSeconds(0.5f);
+        
+        if (weaponsInGame != null && weaponsInGame.Length > 8 && weaponsInGame[8] != null)
+        {
+            GrenadeScript stickGrenade = (GrenadeScript)weaponsInGame[8].gameObject.transform.GetComponent("GrenadeScript");
+            if (stickGrenade != null)
+            {
+                StartCoroutine(stickGrenade.DrawWeapon());
+            }
+        }
     }
 
     public virtual void OnGUI()
@@ -770,51 +671,62 @@ public class WeaponManager : MonoBehaviour
 
     public virtual void DeselectWeapon()
     {
-        for (int i = 0; i < Extensions.get_length(weaponsInUse); i++)
+        for (int i = 0; i < weaponsInUse.Length; i++)
         {
-            if (weaponsInUse[i] != null)
+            if (weaponsInUse[i] != null && weaponsInUse[i].gameObject.activeSelf)
             {
                 weaponsInUse[i].gameObject.SendMessage("Deselect", SendMessageOptions.DontRequireReceiver);
-                Component[] componentsInChildren = weaponsInUse[i].gameObject.GetComponentsInChildren(typeof(MonoBehaviour));
-                int j = 0;
-                Component[] array = componentsInChildren;
-                for (int num = array.Length; j < num; j++)
-                {
-                    MonoBehaviour monoBehaviour = array[j] as MonoBehaviour;
-                    if ((bool)monoBehaviour) monoBehaviour.enabled = false;
-                }
-                weaponsInUse[i].gameObject.SetActiveRecursively(false);
+                weaponsInUse[i].gameObject.SetActive(false);
             }
         }
-        StartCoroutine(Wait());
+
+        if (weaponToSelect >= 0 && weaponToSelect < weaponsInUse.Length && weaponsInUse[weaponToSelect] != null)
+        {
+            StartCoroutine(Wait());
+        }
+        else
+        {
+            canSwitch = true;
+        }
     }
 
     public virtual IEnumerator Wait()
     {
-        return new _0024Wait_0024448(this).GetEnumerator();
+        canSwitch = false;
+        yield return new WaitForSeconds(switchWeaponTime);
+
+        if (weaponToSelect >= 0 && weaponToSelect < weaponsInUse.Length && weaponsInUse[weaponToSelect] != null)
+        {
+            SelectWeapon(weaponToSelect);
+        }
+        else
+        {
+            canSwitch = true;
+            yield break;
+        }
+
+        yield return new WaitForSeconds(switchWeaponTime);
+        canSwitch = true;
     }
 
     public virtual void SelectWeapon(int i)
     {
-        if (weaponsInUse[i] == null) return;
-        
-        weaponsInUse[i].gameObject.SetActiveRecursively(true);
-        Component[] componentsInChildren = weaponsInUse[i].gameObject.GetComponentsInChildren(typeof(MonoBehaviour));
-        int j = 0;
-        Component[] array = componentsInChildren;
-        for (int num = array.Length; j < num; j++)
+        if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
         {
-            MonoBehaviour monoBehaviour = array[j] as MonoBehaviour;
-            if ((bool)monoBehaviour) monoBehaviour.enabled = true;
+            canSwitch = true;
+            return;
         }
-        weaponsInUse[i].gameObject.SendMessage("DrawWeapon");
+
+        weaponsInUse[i].gameObject.SetActive(true);
+        weaponsInUse[i].gameObject.SendMessage("DrawWeapon", SendMessageOptions.DontRequireReceiver);
+
         WeaponIndex weaponIndex = (WeaponIndex)weaponsInUse[i].gameObject.transform.GetComponent("WeaponIndex");
         if (weaponIndex != null) weaponToDrop = weaponIndex.setWeapon;
     }
 
     public virtual void DropWeapon(int index)
     {
-        for (int i = 0; i < Extensions.get_length(worldModels); i++)
+        for (int i = 0; i < worldModels.Length; i++)
         {
             if (i == index && worldModels[i] != null)
             {

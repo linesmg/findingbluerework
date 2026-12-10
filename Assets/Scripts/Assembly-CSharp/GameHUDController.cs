@@ -95,104 +95,113 @@ public class GameHUDController : MonoBehaviour
     private Sprite[] whitePauseSoundSprites = new Sprite[4];
     private Sprite[] whitePauseMusicSprites = new Sprite[4];
 
-    private void Awake()
+    // GameHUDController.cs
+
+private void Awake()
+{
+    GameObject playerObj = GameObject.Find("Player");
+    if (playerObj != null)
     {
-        GameObject playerObj = GameObject.FindWithTag("Player");
-        if (playerObj != null)
+        playerDamage = playerObj.GetComponent<PlayerDamageNew>();
+        if (playerDamage == null) playerDamage = playerObj.GetComponentInChildren<PlayerDamageNew>();
+        foreach (var comp in playerObj.GetComponents<MonoBehaviour>())
         {
-            playerDamage = playerObj.GetComponent<PlayerDamageNew>();
-            if (playerDamage == null) playerDamage = playerObj.GetComponentInChildren<PlayerDamageNew>();
-            foreach (var comp in playerObj.GetComponents<MonoBehaviour>())
+            if (comp == null) continue;
+            Type t = comp.GetType();
+            if (t.GetField("hitPoints", Flags) != null ||
+                t.GetField("hp", Flags) != null ||
+                t.GetField("health", Flags) != null)
             {
-                if (comp == null) continue;
-                Type t = comp.GetType();
-                if (t.GetField("hitPoints", Flags) != null ||
-                    t.GetField("hp", Flags) != null ||
-                    t.GetField("health", Flags) != null)
-                {
-                    playerScript = comp;
-                    break;
-                }
+                playerScript = comp;
+                break;
             }
         }
-        GameObject itemObj = GameObject.Find("02ItemStatus");
-        if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
-        GameObject scoreObj = GameObject.Find("ScoreManager");
-        if (scoreObj != null) scoreManagerScript = scoreObj.GetComponent<MonoBehaviour>();
-        weaponManager = FindObjectOfType<WeaponManager>();
-        ParseSceneName(SceneManager.GetActiveScene().name);
+    }
+    GameObject itemObj = GameObject.Find("02ItemStatus");
+    if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
+    GameObject scoreObj = GameObject.Find("ScoreManager");
+    if (scoreObj != null) scoreManagerScript = scoreObj.GetComponent<MonoBehaviour>();
+    weaponManager = FindObjectOfType<WeaponManager>();
+    ParseSceneName(SceneManager.GetActiveScene().name);
+}
+
+private void Start()
+{
+    Camera[] allCams = FindObjectsOfType<Camera>(true);
+    foreach (Camera cam in allCams)
+    {
+        if (cam != null && !cam.name.Contains("Weapon") && !cam.name.Contains("UI"))
+            cam.clearFlags = CameraClearFlags.Skybox;
     }
 
-    private void Start()
+    if (pauseSoundLevelSprites != null && pauseSoundLevelSprites.Length >= 4)
     {
-        if (pauseSoundLevelSprites != null && pauseSoundLevelSprites.Length >= 4)
-        {
-            for (int i = 0; i < 4; i++) whitePauseSoundSprites[i] = MakeSpriteWhite(pauseSoundLevelSprites[i]);
-        }
-        if (pauseMusicLevelSprites != null && pauseMusicLevelSprites.Length >= 4)
-        {
-            for (int i = 0; i < 4; i++) whitePauseMusicSprites[i] = MakeSpriteWhite(pauseMusicLevelSprites[i]);
-        }
-        int startHp = 300;
-        if (playerDamage != null) startHp = playerDamage.hitPoints;
-        else
-        {
-            try
-            {
-                int energyLvl = PreviewLabs.PlayerPrefs.GetInt("energy", 0);
-                switch (energyLvl)
-                {
-                    case 1: startHp = 450; break;
-                    case 2: startHp = 600; break;
-                    case 3: startHp = 900; break;
-                    default: startHp = 300; break;
-                }
-            }
-            catch { startHp = 300; }
-        }
-        maxHp = Mathf.Max(1, startHp);
-        currentHp = maxHp;
-        if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
-        if (endStagePanel != null) endStagePanel.SetActive(false);
-        if (pauseHudButton != null) pauseHudButton.onClick.AddListener(TogglePause);
-        if (resumeButton != null) resumeButton.onClick.AddListener(TogglePause);
-        if (restartButton != null) restartButton.onClick.AddListener(RestartLevel);
-        if (pauseMainMenuButton != null) pauseMainMenuButton.onClick.AddListener(GoToMainMenu);
-        if (retryStageButton != null) retryStageButton.onClick.AddListener(RestartLevel);
-        if (endMainMenuButton != null) endMainMenuButton.onClick.AddListener(GoToMainMenu);
-        if (nextStageButton != null) nextStageButton.onClick.AddListener(GoToNextLevel);
-        if (pauseSoundSlider != null)
-        {
-            pauseSoundSlider.minValue = 0f;
-            pauseSoundSlider.maxValue = 1f;
-            pauseSoundSlider.value = PlayerPrefs.GetFloat("SoundVolume", 1f);
-            pauseSoundSlider.onValueChanged.AddListener(OnPauseSoundChanged);
-            UpdateSoundLabel(pauseSoundSlider.value);
-            UpdatePauseSoundIcon(pauseSoundSlider.value);
-        }
-        if (pauseMusicSlider != null)
-        {
-            pauseMusicSlider.minValue = 0f;
-            pauseMusicSlider.maxValue = 1f;
-            pauseMusicSlider.value = PlayerPrefs.GetFloat("MusicVolume", 1f);
-            pauseMusicSlider.onValueChanged.AddListener(OnPauseMusicChanged);
-            UpdateMusicLabel(pauseMusicSlider.value);
-            UpdatePauseMusicIcon(pauseMusicSlider.value);
-        }
-        if (pauseSensSlider != null)
-        {
-            pauseSensSlider.minValue = 0.1f;
-            pauseSensSlider.maxValue = 3.0f;
-            float sens = PortSettings.MouseSensitivity;
-            if (sens <= 0.01f) sens = 2.5f;
-            pauseSensSlider.value = Mathf.Clamp(sens, 0.1f, 3.0f);
-            pauseSensSlider.onValueChanged.AddListener(OnPauseSensChanged);
-            UpdateSensLabel(pauseSensSlider.value);
-        }
-        UpdateHealthFromScript();
-        UpdateHealthUI();
-        ApplyAudioVolumes();
+        for (int i = 0; i < 4; i++) whitePauseSoundSprites[i] = MakeSpriteWhite(pauseSoundLevelSprites[i]);
     }
+    if (pauseMusicLevelSprites != null && pauseMusicLevelSprites.Length >= 4)
+    {
+        for (int i = 0; i < 4; i++) whitePauseMusicSprites[i] = MakeSpriteWhite(pauseMusicLevelSprites[i]);
+    }
+    int startHp = 300;
+    if (playerDamage != null) startHp = playerDamage.hitPoints;
+    else
+    {
+        try
+        {
+            int energyLvl = PreviewLabs.PlayerPrefs.GetInt("energy", 0);
+            switch (energyLvl)
+            {
+                case 1: startHp = 450; break;
+                case 2: startHp = 600; break;
+                case 3: startHp = 900; break;
+                default: startHp = 300; break;
+            }
+        }
+        catch { startHp = 300; }
+    }
+    maxHp = Mathf.Max(1, startHp);
+    currentHp = maxHp;
+    if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
+    if (endStagePanel != null) endStagePanel.SetActive(false);
+    if (pauseHudButton != null) pauseHudButton.onClick.AddListener(TogglePause);
+    if (resumeButton != null) resumeButton.onClick.AddListener(TogglePause);
+    if (restartButton != null) restartButton.onClick.AddListener(RestartLevel);
+    if (pauseMainMenuButton != null) pauseMainMenuButton.onClick.AddListener(GoToMainMenu);
+    if (retryStageButton != null) retryStageButton.onClick.AddListener(RestartLevel);
+    if (endMainMenuButton != null) endMainMenuButton.onClick.AddListener(GoToMainMenu);
+    if (nextStageButton != null) nextStageButton.onClick.AddListener(GoToNextLevel);
+    if (pauseSoundSlider != null)
+    {
+        pauseSoundSlider.minValue = 0f;
+        pauseSoundSlider.maxValue = 1f;
+        pauseSoundSlider.value = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        pauseSoundSlider.onValueChanged.AddListener(OnPauseSoundChanged);
+        UpdateSoundLabel(pauseSoundSlider.value);
+        UpdatePauseSoundIcon(pauseSoundSlider.value);
+    }
+    if (pauseMusicSlider != null)
+    {
+        pauseMusicSlider.minValue = 0f;
+        pauseMusicSlider.maxValue = 1f;
+        pauseMusicSlider.value = PlayerPrefs.GetFloat("MusicVolume", 1f);
+        pauseMusicSlider.onValueChanged.AddListener(OnPauseMusicChanged);
+        UpdateMusicLabel(pauseMusicSlider.value);
+        UpdatePauseMusicIcon(pauseMusicSlider.value);
+    }
+    if (pauseSensSlider != null)
+    {
+        pauseSensSlider.minValue = 0.1f;
+        pauseSensSlider.maxValue = 3.0f;
+        float sens = PortSettings.MouseSensitivity;
+        if (sens <= 0.01f) sens = 2.5f;
+        pauseSensSlider.value = Mathf.Clamp(sens, 0.1f, 3.0f);
+        pauseSensSlider.onValueChanged.AddListener(OnPauseSensChanged);
+        UpdateSensLabel(pauseSensSlider.value);
+    }
+    UpdateHealthFromScript();
+    UpdateHealthUI();
+    ApplyAudioVolumes();
+}
 
     private void Update()
     {
@@ -315,34 +324,34 @@ public class GameHUDController : MonoBehaviour
     }
 
     private GameObject GetActiveWeaponObject()
+{
+    if (weaponManager != null && weaponManager.weaponsInUse != null)
     {
-        if (weaponManager != null && weaponManager.weaponsInUse != null)
-        {
-            int idx = weaponManager.weaponToSelect;
-            if (idx >= 0 && idx < weaponManager.weaponsInUse.Length && weaponManager.weaponsInUse[idx] != null)
-                return weaponManager.weaponsInUse[idx];
-        }
-        Transform parent = null;
-        if (playerDamage != null) parent = playerDamage.transform;
-        else
-        {
-            GameObject p = GameObject.FindWithTag("Player");
-            if (p != null) parent = p.transform;
-        }
-        if (parent == null) return null;
-        Component[] comps = parent.GetComponentsInChildren<Component>(true);
-        GameObject meleeCandidate = null;
-        foreach (Component c in comps)
-        {
-            if (c == null || !c.gameObject.activeInHierarchy) continue;
-            string tn = c.GetType().Name;
-            if (tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript")
-                return c.gameObject;
-            if ((tn == "MeleeScript" || tn == "MeleeScriptFire") && meleeCandidate == null)
-                meleeCandidate = c.gameObject;
-        }
-        return meleeCandidate;
+        int idx = weaponManager.weaponToSelect;
+        if (idx >= 0 && idx < weaponManager.weaponsInUse.Length && weaponManager.weaponsInUse[idx] != null)
+            return weaponManager.weaponsInUse[idx];
     }
+    Transform parent = null;
+    if (playerDamage != null) parent = playerDamage.transform;
+    else
+    {
+        GameObject p = GameObject.Find("Player");
+        if (p != null) parent = p.transform;
+    }
+    if (parent == null) return null;
+    Component[] comps = parent.GetComponentsInChildren<Component>(true);
+    GameObject meleeCandidate = null;
+    foreach (Component c in comps)
+    {
+        if (c == null || !c.gameObject.activeInHierarchy) continue;
+        string tn = c.GetType().Name;
+        if (tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript")
+            return c.gameObject;
+        if ((tn == "MeleeScript" || tn == "MeleeScriptFire") && meleeCandidate == null)
+            meleeCandidate = c.gameObject;
+    }
+    return meleeCandidate;
+}
 
     private static bool IsWeaponType(string tn)
     {

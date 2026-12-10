@@ -111,7 +111,7 @@ public class GrenadeScript : MonoBehaviour
 					_0024draw_0024570 = true;
 					if (_0024self__0024571.item.weapon1 != 1)
 					{
-						if (_0024self__0024571.item.a6 > 0)
+						if (_0024self__0024571.NoLimits || _0024self__0024571.item.a6 > 0)
 						{
 							_0024self__0024571.grenadeRenderer.enabled = true;
 							if (_0024self__0024571.stScript.soundOn == 0)
@@ -239,116 +239,74 @@ public class GrenadeScript : MonoBehaviour
 	}
 
 	public virtual void Awake()
-	{
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-		item = (itemStatus)GameObject.Find("02ItemStatus").GetComponent("itemStatus");
-		mbt = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-	}
-
-	public virtual void Start()
-	{
-		if (weaponAnim != null)
-		{
-			weaponAnim.GetComponent<Animation>()[grenadePull].wrapMode = WrapMode.ClampForever;
-		}
-	}
+{
+    GameObject stObj = GameObject.Find("SaveTool");
+    if (stObj != null) stScript = stObj.GetComponent<SaveTool>();
+    
+    GameObject itemObj = GameObject.Find("02ItemStatus");
+    if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
+    
+    GameObject mbtObj = GameObject.Find("EZButtonController");
+    if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
+}
 
 	public virtual void Update()
 	{
-		if (txt != null)
+		if (txt != null && item != null) txt.Text = NoLimits ? "inf" : item.a6.ToString();
+		if (!selected || Time.timeScale <= 0f) return;
+
+		bool hasAmmo = NoLimits || (item != null && item.a6 > 0);
+		if (Input.GetMouseButtonDown(0) && !throwingGrenade && hasAmmo)
 		{
-			txt.Text = string.Empty + (NoLimits ? "inf" : item.a6.ToString());
-		}
-		if (!selected || mbt == null)
-		{
-			return;
-		}
-		if (item.weapon5 != 1)
-		{
-			if ((item.a6 <= 0 && !NoLimits) || throwingGrenade)
-			{
-				return;
-			}
-			if (mbt.btactive && !(thePower >= 5f))
-			{
-				weaponAnim.GetComponent<Animation>().Stop();
-				weaponAnim.GetComponent<Animation>()[grenadePull].speed = 1f;
-				weaponAnim.GetComponent<Animation>().CrossFade(grenadePull);
-				increasing = true;
-			}
-			if (!mbt.btactive)
-			{
-				increasing = false;
-				if (!(thePower <= powerBarFullWidth / 2f))
-				{
-					StartCoroutine(ThrowGrenade(thePower));
-				}
-				else
-				{
-					weaponAnim.GetComponent<Animation>()[grenadePull].speed = -1f;
-					weaponAnim.GetComponent<Animation>().CrossFade(grenadePull);
-				}
-			}
-			if (!(thePower >= 0f))
-			{
-				thePower = 0f;
-			}
-			if (increasing)
-			{
-				thePower += Time.deltaTime * powerIncreaseSpeed;
-				thePower = Mathf.Clamp(thePower, 0f, powerBarFullWidth);
-			}
-			else if (!(thePower <= 0f))
-			{
-				thePower -= Time.deltaTime * powerIncreaseSpeed * 2f;
-			}
-		}
-		else
-		{
-			if (throwingGrenade)
-			{
-				return;
-			}
-			if (mbt.btactive && !(thePower >= 5f))
-			{
-				weaponAnim.GetComponent<Animation>().Stop();
-				weaponAnim.GetComponent<Animation>()[grenadePull].speed = 1f;
-				weaponAnim.GetComponent<Animation>().CrossFade(grenadePull);
-				increasing = true;
-			}
-			if (!mbt.btactive)
-			{
-				increasing = false;
-				if (!(thePower <= powerBarFullWidth / 2f))
-				{
-					StartCoroutine(ThrowGrenade(thePower));
-				}
-				else
-				{
-					weaponAnim.GetComponent<Animation>()[grenadePull].speed = -1f;
-					weaponAnim.GetComponent<Animation>().CrossFade(grenadePull);
-				}
-			}
-			if (!(thePower >= 0f))
-			{
-				thePower = 0f;
-			}
-			if (increasing)
-			{
-				thePower += Time.deltaTime * powerIncreaseSpeed;
-				thePower = Mathf.Clamp(thePower, 0f, powerBarFullWidth);
-			}
-			else if (!(thePower <= 0f))
-			{
-				thePower -= Time.deltaTime * powerIncreaseSpeed * 2f;
-			}
+			StartCoroutine(ThrowGrenade(5f));
 		}
 	}
 
-	public virtual IEnumerator ThrowGrenade(float power)
+
+		public virtual IEnumerator ThrowGrenade(float power)
 	{
-		return new _0024ThrowGrenade_0024562(power, this).GetEnumerator();
+		throwingGrenade = true;
+
+		if (weaponAnim != null)
+		{
+			var anim = weaponAnim.GetComponent<Animation>();
+			if (anim != null && anim[grenadeThrow] != null)
+			{
+				anim[grenadeThrow].speed = 1.0f;
+				anim.Rewind(grenadeThrow);
+				anim.Play(grenadeThrow);
+			}
+		}
+
+		// Выпускаем гранату ровно в верхней точке замаха (0.22 сек)
+		yield return new WaitForSeconds(0.22f);
+
+		if (grenadeRenderer != null) grenadeRenderer.enabled = false;
+
+		Camera cam = Camera.main != null ? Camera.main : FindObjectOfType<Camera>();
+		Vector3 startPos = cam != null ? cam.transform.position + cam.transform.forward * 0.6f + cam.transform.right * 0.12f : spawnPos.position;
+		Quaternion startRot = cam != null ? cam.transform.rotation : spawnPos.rotation;
+
+		Rigidbody instantGrenade = Instantiate(grenade, startPos, startRot);
+
+		// Летит ровно туда, куда наведён прицел (с лёгкой дугой 0.08f)
+		Vector3 fwd = cam != null ? (cam.transform.forward + Vector3.up * 0.08f).normalized : (spawnPos.forward + Vector3.up * 0.08f).normalized;
+		instantGrenade.AddForce(fwd * 2.0f * throwForce, ForceMode.Impulse);
+
+		Collider myCollider = transform.root.GetComponent<Collider>();
+		if (myCollider != null) Physics.IgnoreCollision(instantGrenade.GetComponent<Collider>(), myCollider);
+
+		if (!NoLimits && item != null) item.a6--;
+
+		yield return new WaitForSeconds(0.95f);
+
+		if (grenadeRenderer != null) grenadeRenderer.enabled = true;
+
+		throwingGrenade = false;
+		StartCoroutine(DrawWeapon());
 	}
+
+
 
 	public virtual IEnumerator DrawWeapon()
 	{
