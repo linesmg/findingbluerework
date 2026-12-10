@@ -244,9 +244,12 @@ private void Start()
         pauseSensSlider.onValueChanged.AddListener(OnPauseSensChanged);
         UpdateSensLabel(pauseSensSlider.value);
     }
+        BoostMobileTouchTargets();
     UpdateHealthFromScript();
     UpdateHealthUI();
     ApplyAudioVolumes();
+
+    
 }
 
     private void Update()
@@ -260,34 +263,63 @@ private void Start()
             }
             hpSynced = true;
         }
-        if (!isPaused && !isGameOver)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
-        else
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
         if (Input.GetKeyDown(KeyCode.Escape) && !isGameOver)
         {
             TogglePause();
             return;
         }
-        if (isPaused || isGameOver) return;
+                if (isPaused || isGameOver) return;
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
         UpdateKills();
         CheckWinLoseConditions();
+
+                float sv = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        if (sv < 0.99f)
+        {
+            foreach (AudioSource a in FindObjectsOfType<AudioSource>())
+            {
+                if (a != null && a.gameObject.name == "One shot audio")
+                    a.volume = sv * 0.7f;
+            }
+        }
     }
 
-    private void OnDisable()
+            private void LateUpdate()
+    {
+        if (isPaused || isGameOver || Application.isMobilePlatform || Input.touchCount > 0)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+
+        private void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus && !isPaused && !isGameOver)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+
+
+
+
+
+        private void OnDisable()
     {
         Time.timeScale = 1f;
+        AudioListener.pause = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
+
 
     private void UpdateHealthFromScript()
     {
@@ -686,11 +718,13 @@ private void Start()
         PlayerPrefs.Save();
     }
 
-    private void TogglePause()
+                private void TogglePause()
     {
         if (isGameOver) return;
         isPaused = !isPaused;
         Time.timeScale = isPaused ? 0f : 1f;
+        ApplyAudioVolumes();
+        AudioListener.pause = isPaused;
         if (pauseMenuPanel != null)
         {
             if (isPaused)
@@ -701,10 +735,11 @@ private void Start()
             else
             {
                 pauseMenuPanel.SetActive(false);
-                ApplyAudioVolumes();
             }
         }
     }
+
+
 
     private void RestartLevel()
     {
@@ -748,26 +783,31 @@ private void Start()
         }
     }
 
-    private void OnPauseSoundChanged(float val)
+            private void OnPauseSoundChanged(float val)
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
         PlayerPrefs.SetInt("soundON", val > 0.01f ? 1 : 0);
+        try { PreviewLabs.PlayerPrefs.SetInt("soundOn", val > 0.01f ? 0 : 1); PreviewLabs.PlayerPrefs.Flush(); } catch { }
+        SaveTool st = FindObjectOfType<SaveTool>();
+        if (st != null) st.soundOn = val > 0.01f ? 0 : 1;
         PlayerPrefs.Save();
-        AudioListener.volume = val > 0.01f ? 1f : 0f;
         UpdateSoundLabel(val);
         UpdatePauseSoundIcon(val);
         ApplyAudioVolumes();
     }
 
+
     private void OnPauseMusicChanged(float val)
     {
         PlayerPrefs.SetFloat("MusicVolume", val);
         PlayerPrefs.SetInt("musicON", val > 0.01f ? 1 : 0);
+        try { PreviewLabs.PlayerPrefs.SetInt("musicOn", val > 0.01f ? 0 : 1); PreviewLabs.PlayerPrefs.Flush(); } catch { }
         PlayerPrefs.Save();
         UpdateMusicLabel(val);
         UpdatePauseMusicIcon(val);
         ApplyAudioVolumes();
     }
+
 
     private void OnPauseSensChanged(float val)
     {
@@ -809,24 +849,87 @@ private void Start()
         else pauseMusicIconImage.sprite = whitePauseMusicSprites[3] ?? pauseMusicLevelSprites[3];
     }
 
-    private void ApplyAudioVolumes()
+        private bool IsMusicSource(AudioSource src)
     {
-        float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
-        float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
-        AudioSource[] allSources = FindObjectsOfType<AudioSource>(true);
-        foreach (AudioSource src in allSources)
+        if (src == null) return false;
+        string objName = src.gameObject != null ? src.gameObject.name.ToLower() : string.Empty;
+        string clipName = src.clip != null ? src.clip.name.ToLower() : string.Empty;
+
+        // Исключаем шаги, оружие и эффекты, даже если у них стоит loop = true
+        if (objName.Contains("player") || objName.Contains("foot") || objName.Contains("step") ||
+            objName.Contains("flamer") || objName.Contains("weapon") ||
+            clipName.Contains("step") || clipName.Contains("foot") || clipName.Contains("walk") ||
+            clipName.Contains("run") || clipName.Contains("fire") || clipName.Contains("flame"))
+            return false;
+
+        if (objName.Contains("bgm") || objName.Contains("music") || objName.Contains("soundtrack") ||
+            clipName.Contains("bgm") || clipName.Contains("music") || clipName.Contains("theme"))
+            return true;
+
+        // Если источник зациклен и висит на камере или отдельном менеджере без игрока — это музыка
+        if (src.loop && src.transform.root != null && src.transform.root.name != "Player")
+            return true;
+
+        return false;
+    }
+
+        private AudioSource sceneMusicSource;
+
+            private void EnsureSceneMusic()
+    {
+        if (sceneMusicSource != null) return;
+        foreach (AudioSource src in FindObjectsOfType<AudioSource>(true))
         {
-            if (src == null) continue;
-            bool isMusic = src.loop;
-            if (!isMusic)
+            if (IsMusicSource(src))
             {
-                string objName = src.gameObject != null ? src.gameObject.name.ToLower() : string.Empty;
-                string clipName = src.clip != null ? src.clip.name.ToLower() : string.Empty;
-                isMusic = objName.Contains("bgm") || objName.Contains("music") || clipName.Contains("bgm") || clipName.Contains("music");
+                sceneMusicSource = src;
+                break;
             }
-            src.volume = isMusic ? musicVol : soundVol;
+        }
+        if (sceneMusicSource == null)
+        {
+            AudioClip bgmClip = Resources.Load<AudioClip>("StageMusic");
+            if (bgmClip != null)
+            {
+                GameObject musicGo = new GameObject("StageMusicPlayer");
+                sceneMusicSource = musicGo.AddComponent<AudioSource>();
+                sceneMusicSource.clip = bgmClip;
+                sceneMusicSource.loop = true;
+                sceneMusicSource.playOnAwake = false;
+            }
         }
     }
+
+
+
+    private void ApplyAudioVolumes()
+    {
+        EnsureSceneMusic();
+        float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
+        AudioListener.volume = 1f;
+
+        AudioSource[] allSources = FindObjectsOfType<AudioSource>(true);
+                foreach (AudioSource src in allSources)
+        {
+            if (src == null) continue;
+            bool isMusic = (src == sceneMusicSource) || IsMusicSource(src);
+            src.ignoreListenerPause = isMusic;
+            src.volume = isMusic ? musicVol : soundVol;
+            if (!isPaused) src.UnPause();
+        }
+
+
+        if (sceneMusicSource != null)
+        {
+            if (musicVol > 0.01f && !sceneMusicSource.isPlaying && sceneMusicSource.clip != null)
+                sceneMusicSource.Play();
+            else if (musicVol <= 0.01f && sceneMusicSource.isPlaying)
+                sceneMusicSource.Stop();
+        }
+    }
+
+
 
     private IEnumerator AnimateSpring(Transform target)
     {
@@ -890,4 +993,26 @@ private void Start()
         whiteSpriteCache[original] = white;
         return white;
     }
+        private void BoostMobileTouchTargets()
+    {
+        Selectable[] controls = { pauseHudButton, resumeButton, restartButton, pauseMainMenuButton,
+                                  nextStageButton, retryStageButton, endMainMenuButton,
+                                  pauseSoundSlider, pauseMusicSlider, pauseSensSlider };
+        foreach (Selectable ctrl in controls)
+        {
+            if (ctrl == null) continue;
+            if (ctrl.transform.Find("TouchHitbox") != null) continue;
+            GameObject hitGo = new GameObject("TouchHitbox", typeof(RectTransform), typeof(Image));
+            hitGo.transform.SetParent(ctrl.transform, false);
+            RectTransform rt = hitGo.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-18f, -14f);
+            rt.offsetMax = new Vector2(18f, 14f);
+            Image img = hitGo.GetComponent<Image>();
+            img.color = new Color(0f, 0f, 0f, 0f);
+            img.raycastTarget = true;
+        }
+    }
+
 }

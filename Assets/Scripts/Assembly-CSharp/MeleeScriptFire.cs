@@ -259,11 +259,11 @@ public class MeleeScriptFire : MonoBehaviour
         inAttack = false;
     }
 
-    public virtual void Update()
+        public virtual void Update()
     {
+        if (Time.timeScale <= 0f) return;
         if (selected)
         {
-            // ---- УДАР / ВЫСТРЕЛ ПО ЛКМ ----
             if (Input.GetMouseButtonDown(0))
             {
                 StartCoroutine(MeleeAttack());
@@ -275,6 +275,7 @@ public class MeleeScriptFire : MonoBehaviour
             }
         }
     }
+
 
     // Старый прицел отключён – используется единый белый прицел в CombatCanvas
     public virtual void OnGUI()
@@ -324,13 +325,40 @@ public class MeleeScriptFire : MonoBehaviour
         selected = false;
     }
 
-    public virtual void fireProjectile()
+        public virtual void fireProjectile()
     {
-        if (projectilePrefab == null || launchPosition == null) return;
-        Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, launchPosition.transform.position, launchPosition.transform.rotation);
-        rigidbody.velocity = base.transform.TransformDirection(new Vector3(0f, 0f, projectSpeed));
+        if (projectilePrefab == null) return;
+        Camera cam = Camera.main;
+        if (cam == null)
+        {
+            foreach (Camera c in FindObjectsOfType<Camera>())
+            {
+                if (c != null && c.gameObject.activeInHierarchy && !c.name.Contains("Weapon") && !c.name.Contains("UI"))
+                {
+                    cam = c;
+                    break;
+                }
+            }
+        }
 
-        GameObject playerObj = GameObject.FindWithTag("Player");
+        Vector3 spawnPos = cam != null
+            ? (cam.transform.position + cam.transform.forward * 0.85f - cam.transform.up * 0.1f)
+            : (launchPosition != null ? launchPosition.transform.position : transform.position);
+
+        Vector3 dir = cam != null ? cam.transform.forward : transform.forward;
+        if (cam != null)
+        {
+            Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            if (Physics.Raycast(aimRay, out RaycastHit aimHit, 250f, layerMask.value))
+            {
+                dir = (aimHit.point - spawnPos).normalized;
+            }
+        }
+
+        Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(dir));
+        rigidbody.velocity = dir * projectSpeed;
+
+        GameObject playerObj = GameObject.Find("Player");
         if (playerObj != null)
         {
             Collider col1 = rigidbody.GetComponent<Collider>();
@@ -338,6 +366,7 @@ public class MeleeScriptFire : MonoBehaviour
             if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
         }
     }
+
 
     public virtual void Main()
     {
