@@ -268,7 +268,16 @@ private void Start()
             TogglePause();
             return;
         }
-                if (isPaused || isGameOver) return;
+                        if (isGameOver)
+        {
+                    foreach (GameObject go in FindObjectsOfType<GameObject>())
+        {
+            if (go != null && go.name.StartsWith("Stamp"))
+                Destroy(go);
+        }
+        }
+        if (isPaused) return;
+
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
         UpdateKills();
@@ -281,9 +290,31 @@ private void Start()
             {
                 if (a != null && a.gameObject.name == "One shot audio")
                     a.volume = sv * 0.7f;
+
+               if (killsText != null && killsText.text.Contains("/"))
+        {
+            string[] parts = killsText.text.Replace("Kills:", "").Trim().Split('/');
+            if (parts.Length == 2 && int.TryParse(parts[0].Trim(), out int curK) && int.TryParse(parts[1].Trim(), out int maxK) && maxK > 0 && curK >= maxK)
+            {
+                foreach (GameObject go in FindObjectsOfType<GameObject>())
+                {
+                    if (go != null && go.name.StartsWith("Stamp"))
+                        Destroy(go);
+                }
             }
         }
+
+        {
+            foreach (GameObject go in FindObjectsOfType<GameObject>())
+            {
+                if (go != null && go.name.StartsWith("Stamp"))
+                    Destroy(go);
+            }
+        }
+            } 
+        }
     }
+    
 
             private void LateUpdate()
     {
@@ -296,6 +327,14 @@ private void Start()
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+        {
+                    foreach (GameObject go in FindObjectsOfType<GameObject>())
+        {
+            if (go != null && go.name.StartsWith("Stamp"))
+                Destroy(go);
+        }
+
+        }
         }
     }
 
@@ -307,6 +346,7 @@ private void Start()
             Cursor.visible = false;
         }
     }
+    
 
 
 
@@ -633,6 +673,16 @@ private void Start()
             endStagePanel.SetActive(true);
             StartCoroutine(AnimateSpring(endStagePanel.transform));
         }
+
+                        foreach (GameObject go in FindObjectsOfType<GameObject>())
+        {
+            if (go != null && go.name.StartsWith("Stamp"))
+                Destroy(go);
+        }
+
+
+
+
         UpdateHealthFromScript();
         if (isWin)
         {
@@ -768,6 +818,13 @@ private void Start()
 
     private void ParseSceneName(string sceneName)
     {
+                if (sceneName.Equals("instruction", StringComparison.OrdinalIgnoreCase))
+        {
+            chapter = 1;
+            stage = 0;
+            return;
+        }
+
         if (string.IsNullOrEmpty(sceneName)) return;
         if (!sceneName.StartsWith("s")) return;
         string numbers = sceneName.Substring(1);
@@ -782,6 +839,7 @@ private void Start()
             stage = int.Parse(numbers[2].ToString());
         }
     }
+    
 
             private void OnPauseSoundChanged(float val)
     {

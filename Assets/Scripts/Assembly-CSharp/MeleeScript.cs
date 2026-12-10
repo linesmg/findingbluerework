@@ -93,13 +93,18 @@ public class MeleeScript : MonoBehaviour
                 {
                     if (state != 1)
                     {
-                        _0024direction_0024617 = _0024self__0024623.transform.TransformDirection(0f, 0f, 1f);
+                                                Camera cam = Camera.main;
+                        Vector3 rayPos = cam != null ? cam.transform.position : _0024self__0024623.transform.position;
+                        _0024direction_0024617 = cam != null ? cam.transform.forward : _0024self__0024623.transform.TransformDirection(0f, 0f, 1f);
                         _0024hit_0024618 = default(RaycastHit);
-                        if (Physics.Raycast(_0024self__0024623.transform.position, _0024direction_0024617, out _0024hit_0024618, 1000f, _0024self__0024623.layerMask.value))
+                        int meleeMask = _0024self__0024623.layerMask.value | 1 | (1 << LayerMask.NameToLayer("TransparentFX"));
+                        float reach = Mathf.Max(_0024self__0024623.meleeAttackRange, 3.8f);
+                        if (Physics.SphereCast(rayPos, 0.35f, _0024direction_0024617, out _0024hit_0024618, reach, meleeMask))
                         {
                             _0024contact_0024619 = _0024hit_0024618.point;
                             _0024rotation_0024620 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024618.normal);
-                            if (!(_0024hit_0024618.distance >= _0024self__0024623.meleeAttackRange))
+                            if (_0024hit_0024618.distance <= reach)
+
                             {
                                 if ((bool)_0024hit_0024618.rigidbody)
                                     _0024hit_0024618.rigidbody.AddForceAtPosition(_0024self__0024623.force * _0024direction_0024617, _0024hit_0024618.point);
@@ -229,6 +234,7 @@ public class MeleeScript : MonoBehaviour
 
     public virtual void Update()
     {
+        if (Time.timeScale <= 0f) return;
         if (selected)
         {
             // ---- УДАР ПО ЛКМ ----

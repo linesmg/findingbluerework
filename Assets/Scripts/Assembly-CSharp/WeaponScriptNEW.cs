@@ -439,9 +439,11 @@ public class WeaponScriptNEW : MonoBehaviour
     Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value) ? aimHit.point : aimRay.GetPoint(range);
 
     float spreadMultiplier = GetSpreadMultiplier();
+    float spreadAmt = (spreadMultiplier <= 0.2f) ? 0f : (0.022f * spreadMultiplier);
     Vector3 spread = new Vector3(
-        UnityEngine.Random.Range(-0.01f, 0.01f) * triggerTime * spreadMultiplier,
-        UnityEngine.Random.Range(-0.01f, 0.01f) * triggerTime * spreadMultiplier, 0f);
+        UnityEngine.Random.Range(-spreadAmt, spreadAmt),
+        UnityEngine.Random.Range(-spreadAmt, spreadAmt), 0f);
+
 
     Vector3 baseDir = cam.transform.forward;
     Vector3 direction = (baseDir + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
@@ -516,15 +518,28 @@ public class WeaponScriptNEW : MonoBehaviour
     }
 }
     
-    private float GetSpreadMultiplier() { 
-    Rigidbody rb = player != null ? player.GetComponent<Rigidbody>() : null;
-    bool inAir = rb != null && Mathf.Abs(rb.velocity.y) > 0.5f;
-    bool moving = rb != null && rb.velocity.magnitude > 1f;
-    if (inAir) return 3.5f;
-    if (moving) return 1.8f;
-    if (aiming) return 0.55f;
-    return 1f;
-}
+        private float GetSpreadMultiplier()
+    {
+        if (player == null) player = GameObject.Find("Player");
+        bool inAir = false;
+        bool moving = false;
+        if (player != null)
+        {
+            Rigidbody rb = player.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                moving = new Vector3(rb.velocity.x, 0f, rb.velocity.z).magnitude > 1f;
+                if (Mathf.Abs(rb.velocity.y) > 0.35f) inAir = true;
+            }
+            if (!inAir && !Physics.Raycast(player.transform.position, Vector3.down, 1.08f))
+                inAir = true;
+        }
+        if (inAir) return 6.0f;
+        if (moving) return 2.2f;
+        if (aiming) return 0.15f;
+        return 1f;
+    }
+
     
     public virtual void fireProjectile() { 
     if (item == null || draw || launcjerReload || projectilePrefab == null || launchPosition == null) return; 
