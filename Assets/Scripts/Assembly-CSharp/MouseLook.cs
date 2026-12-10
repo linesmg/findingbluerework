@@ -163,13 +163,15 @@ public class MouseLook : MonoBehaviour
         yaw   += yawDelta;
         pitch  = Mathf.Clamp(pitch + pitchDelta, minPitch, maxPitch);
 
-        // ---- Плавный возврат отдачи ----
-        if (Time.time - lastRecoilTime > recoilRecoveryDelay)
+                // ---- Плавный подъём при зажиме (delay > 0.10s) и быстрый возврат после очереди ----
+        if (Time.time - lastRecoilTime > 0.13f)
         {
-            float step = recoilRecoverySpeed * Time.deltaTime;
-            recoilPitchOffset = Mathf.MoveTowards(recoilPitchOffset, 0f, step);
-            recoilYawOffset   = Mathf.MoveTowards(recoilYawOffset,   0f, step * 1.5f);
+            float recSpeed = Mathf.Max(recoilRecoverySpeed, 20f);
+            recoilPitchOffset = Mathf.MoveTowards(recoilPitchOffset, 0f, recSpeed * Time.deltaTime);
+            recoilYawOffset   = Mathf.MoveTowards(recoilYawOffset,   0f, recSpeed * 1.4f * Time.deltaTime);
         }
+
+
 
         // ---- Итоговый взгляд: pitch мыши + offset отдачи ----
         float finalPitch = Mathf.Clamp(pitch + recoilPitchOffset, minPitch - 5f, maxPitch + 5f);

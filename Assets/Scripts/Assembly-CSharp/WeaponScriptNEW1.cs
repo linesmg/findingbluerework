@@ -202,22 +202,25 @@ public class WeaponScriptNEW1 : MonoBehaviour
         return null;
     }
 
-        private Transform GetMuzzleTransform()
+            private Transform GetMuzzleTransform()
     {
         Transform scar = transform.Find("Scar");
-        Transform searchRoot = scar != null ? scar : transform;
-        foreach (Transform t in searchRoot.GetComponentsInChildren<Transform>(true))
+        if (scar != null)
         {
-            if (t != null && t.gameObject.activeInHierarchy && (t.name == "muzzle_flash" || t.name == "muzzleFlash"))
-                return t;
+            foreach (Transform t in scar.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != null && (t.name == "muzzle_flash" || t.name == "muzzleFlash"))
+                    return t;
+            }
         }
-        foreach (Transform t in searchRoot.GetComponentsInChildren<Transform>(true))
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
         {
             if (t != null && (t.name == "muzzle_flash" || t.name == "muzzleFlash"))
                 return t;
         }
         return null;
     }
+
 
 
     private Animation GetAnim() { if (weaponAnimation == null && weaponAnim != null) weaponAnimation = weaponAnim.GetComponent<Animation>(); return weaponAnimation; }
@@ -353,7 +356,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
             recoilAccumPitch = 0f;
         lastShotForRecoil = Time.time;
 
-        float adsMult    = aiming ? recoilAdsMultiplier : 1f;
+        bool isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        float stanceMult = isCrouching ? 0.72f : 1f;
+        float adsMult    = (aiming ? recoilAdsMultiplier : 1f) * stanceMult;
         float pitchKick  = (recoilPitchPerShot + recoilAccumPitch) * recoilSensitivity * adsMult;
         float yawKick    = UnityEngine.Random.Range(-recoilYawPerShot, recoilYawPerShot)
                            * recoilSensitivity * adsMult;
@@ -548,25 +553,37 @@ public class WeaponScriptNEW1 : MonoBehaviour
             }
         }
 
-        // Трассер из дула
+                        // Железобетонный старт трассера строго из 3D-модели дула на экране
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
+        Vector3 start = cam.transform.position + cam.transform.right * 0.28f - cam.transform.up * 0.22f + cam.transform.forward * 0.85f;
 
-        Vector3 start = position;
-        Transform muzzle = GetMuzzleTransform();
-        if (muzzle != null)
+        if (weaponCam == null)
         {
-            GameObject weaponCamObj = GameObject.Find("Weapon Camera");
-            Camera weaponCamLocal   = weaponCamObj != null ? weaponCamObj.GetComponent<Camera>() : null;
-            if (weaponCamLocal != null)
+            GameObject wObj = GameObject.Find("Weapon Camera");
+            if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
+        }
+
+        Transform muzzle = GetMuzzleTransform();
+        if (muzzle != null && weaponCam != null)
+        {
+            Vector3 muzzleWorld = muzzle.position;
+            // Если muzzle_flash лежит вне сдвинутого Scar — применяем тот же сдвиг (+0.20 вправо, -0.08 вниз)
+            Transform scar = transform.Find("Scar");
+            if (scar != null && !muzzle.IsChildOf(scar))
             {
-                Vector3 sp = weaponCamLocal.WorldToScreenPoint(muzzle.position);
-                sp.z = 0.85f;
-                start = cam.ScreenToWorldPoint(sp);
+                muzzleWorld += weaponCam.transform.right * 0.20f - weaponCam.transform.up * 0.08f;
             }
-            else start = muzzle.position;
+
+            Vector3 vp = weaponCam.WorldToViewportPoint(muzzleWorld);
+            if (vp.z > 0.01f)
+            {
+                start = cam.ViewportToWorldPoint(new Vector3(vp.x, vp.y, 0.85f));
+            }
         }
 
         TracerRunner.Spawn(start, endPoint);
+
+
 
         // Отдача — один раз на пулю
         ApplyRecoilKick();
