@@ -95,14 +95,18 @@ private static Material GetTracerMaterial()
 public void SetWeaponSlot(int slot) { weaponSlot = slot; }
 private Camera GetMainCamera()
 {
-    if (Camera.main != null) return Camera.main;
-    Camera[] cams = FindObjectsOfType<Camera>();
-    foreach (Camera c in cams)
+    if (Camera.main != null && Camera.main.gameObject.activeInHierarchy && Camera.main.enabled)
+        return Camera.main;
+    foreach (Camera c in FindObjectsOfType<Camera>())
     {
-        if (c != null && c.name != "Weapon Camera" && c.name != "UICamera") return c;
+        if (c == null || !c.gameObject.activeInHierarchy || !c.enabled) continue;
+        string n = c.name.ToLower();
+        if (n.Contains("weapon") || n.Contains("ui") || n.Contains("canvas")) continue;
+        return c;
     }
     return null;
 }
+
 private Transform GetMuzzleTransform()
 {
     Transform m = transform.Find("muzzle_flash");
@@ -238,32 +242,49 @@ public virtual void fireSniper()
 }
 public virtual IEnumerator fireOneBullet()
 {
-    if (nextFireTime > Time.time || draw) { 
-        if (item != null && item.a4 <= 0 && !NoLimits) StartCoroutine(OutOfAmmo()); 
-        yield break; 
+    if (draw) {
+        if (item != null && item.a4 <= 0 && !NoLimits) StartCoroutine(OutOfAmmo());
+        yield break;
     }
     Camera cam = GetMainCamera();
     if (cam == null) yield break;
     Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-    Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value) ? aimHit.point : aimRay.GetPoint(100f);
+    int hitMask = layerMask.value | (1 << LayerMask.NameToLayer("TransparentFX"));
     Transform muzzle = GetMuzzleTransform();
     Vector3 barrelPos = muzzle != null ? muzzle.position : cam.transform.position + cam.transform.right * 0.16f - cam.transform.up * 0.14f + cam.transform.forward * 0.45f;
     float spreadMultiplier = GetSpreadMultiplier();
+    float spreadAmt = (spreadMultiplier <= 0.2f) ? 0f : (0.022f * spreadMultiplier);
     Vector3 spread = new Vector3(
-        UnityEngine.Random.Range(-0.05f, 0.05f) * triggerTime * spreadMultiplier / 3f, 
-        UnityEngine.Random.Range(-0.05f, 0.05f) * triggerTime * spreadMultiplier / 3f, 0f);
-    Vector3 dirFromBarrel = (targetPoint - barrelPos).normalized;
+    UnityEngine.Random.Range(-spreadAmt, spreadAmt),
+    UnityEngine.Random.Range(-spreadAmt, spreadAmt), 0f);
+    Vector3 dirFromBarrel = (cam.transform.forward + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
     dirFromBarrel = (dirFromBarrel + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
     Vector3 contact = Vector3.zero; 
     Quaternion rotation = Quaternion.identity; 
     bool enemyHit = false; 
+            Vector3 rayOrigin = cam.transform.position + cam.transform.forward * 0.35f;
     RaycastHit hit;
-    if (Physics.Raycast(barrelPos, dirFromBarrel, out hit, range, layerMask.value))
+    bool hitSolid = Physics.Raycast(rayOrigin, dirFromBarrel, out hit, range, layerMask.value, QueryTriggerInteraction.Ignore);
+                RaycastHit[] allHits = Physics.SphereCastAll(aimRay, 0.25f, range, 1 << LayerMask.NameToLayer("TransparentFX"), QueryTriggerInteraction.Collide);
+    for (int i = 0; i < allHits.Length; i++)
+    {
+        if (allHits[i].collider != null && allHits[i].transform.root != transform.root)
+        {
+            allHits[i].collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+        }
+    }
+
+
+    if (hitSolid)
+    {
     {
         contact = hit.point + hit.normal * 0.015f; 
         rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
         if (hit.rigidbody != null && hit.transform.tag != "Player") 
             hit.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit.point);
+        if (hit.collider != null && hit.transform.tag != "Player")
+            hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+
         string tag = hit.transform.tag; 
         GameObject decal = null;
         if (tag == "Untagged") decal = untagged; 
@@ -273,16 +294,12 @@ public virtual IEnumerator fireOneBullet()
         else if (tag == "Dirt") decal = Dirt;
         if (decal != null) { 
             GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation); 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
             hole.transform.parent = hit.transform; 
         }
-        else if (tag == "canBeUsed") { 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
-        }
         else if (tag == "Enemy") { 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
             enemyHit = true; 
         }
+    }
     }
 
     // --- Tracer from muzzle (CS2 style) ---
@@ -307,7 +324,7 @@ public virtual IEnumerator fireOneBullet()
         if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation); 
         RaycastHit hit2; 
         if (Physics.Raycast(barrelPos, dirFromBarrel, out hit2, range, layerMask.value) && hit2.rigidbody != null) 
-            hit2.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit2.point); 
+            hit2.rigidbody.AddForceAtPosition(Mathf.Min(force, 850f) * dirFromBarrel, hit2.point); 
     }
     if (SoundOn) PlayAudioClip(soundFire, transform.position, 0.7f);
     m_LastFrameShot = Time.frameCount; 
@@ -360,15 +377,30 @@ private IEnumerator SpawnBulletTracer(Vector3 start, Vector3 end)
     UnityEngine.Object.Destroy(tracerObj);
 }
 
-private float GetSpreadMultiplier() {
-    Rigidbody rb = player != null ? player.GetComponent<Rigidbody>() : null;
-    bool inAir = rb != null && Mathf.Abs(rb.velocity.y) > 0.5f;
-    bool moving = rb != null && rb.velocity.magnitude > 1f;
-    if (inAir) return 3.5f;
-    if (moving) return 1.8f;
-    if (aiming) return 0.5f;
+private float GetSpreadMultiplier()
+{
+    if (player == null) player = GameObject.Find("Player");
+    bool inAir = false;
+    bool moving = false;
+    if (player != null)
+    {
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            moving = new Vector3(rb.velocity.x, 0f, rb.velocity.z).magnitude > 1f;
+            if (Mathf.Abs(rb.velocity.y) > 0.35f) inAir = true;
+        }
+        // Надёжная проверка: если под капсулой игрока нет земли — игрок в прыжке/полёте
+            if (!inAir && !Physics.Raycast(player.transform.position, Vector3.down, 1.08f))
+            inAir = true;
+
+    }
+    if (inAir) return 6.0f;
+    if (moving) return 2.2f;
+    if (aiming || inScope) return 0.15f;
     return 1f;
 }
+
 public virtual IEnumerator OutOfAmmo()
 {
     if (NoLimits || reloading || playing) yield break;
@@ -399,12 +431,6 @@ public virtual IEnumerator DrawWeapon()
 public virtual void Deselect() { ResetWeaponState(); }
 public virtual void KickBack() { 
     if (kickGO != null) kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f)); 
-    if (mainCam != null) {
-        Vector3 currentRot = mainCam.transform.localEulerAngles;
-        float pitchChange = -kickUpside * 0.3f;
-        float yawChange = UnityEngine.Random.Range(-kickSideways, kickSideways) * 0.3f;
-        mainCam.transform.localEulerAngles = new Vector3(currentRot.x + pitchChange, currentRot.y + yawChange, currentRot.z);
-    }
 }
 public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume) { if (clip == null) return null; GameObject go = new GameObject("One shot audio"); go.transform.position = position; AudioSource audioSource = go.AddComponent<AudioSource>(); audioSource.clip = clip; audioSource.volume = volume; audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f); audioSource.Play(); UnityEngine.Object.Destroy(go, clip.length); return audioSource; }
 private static AnimationState FindState(Animation anim, string clipName) { if (anim == null || string.IsNullOrEmpty(clipName)) return null; if (anim[clipName] != null) return anim[clipName]; foreach (AnimationState s in anim) { if (s.name.StartsWith(clipName, StringComparison.OrdinalIgnoreCase)) return s; } return null; }

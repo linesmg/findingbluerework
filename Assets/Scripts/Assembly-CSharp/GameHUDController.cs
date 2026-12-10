@@ -125,7 +125,7 @@ private void Awake()
     ParseSceneName(SceneManager.GetActiveScene().name);
 }
 
-private static Material fallbackProceduralSkybox;
+private static Material goodSkyCache;
 
 private void EnsureValidSkybox()
 {
@@ -133,35 +133,42 @@ private void EnsureValidSkybox()
     bool needReplace = (current == null || current.shader == null || !current.shader.isSupported);
     if (!needReplace && current != null)
     {
-        string matName = current.name.ToLower();
-        if (matName.Contains("default") || matName.Contains("white") || matName.Contains("none"))
-            needReplace = true;
-        else if (current.HasProperty("_Tex") && current.GetTexture("_Tex") == null)
-            needReplace = true;
-        else if (current.HasProperty("_FrontTex") && current.GetTexture("_FrontTex") == null)
+        string matName = current.name.Trim().ToLower();
+        if (matName == "2" || matName == "1" || matName.Contains("default") || matName.Contains("white"))
             needReplace = true;
     }
+
     if (needReplace)
     {
-        if (fallbackProceduralSkybox == null)
+        if (goodSkyCache == null)
+        {
+            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
+            {
+                if (m != null && m.name.Contains("ColdSpringDaySkybox"))
+                {
+                    goodSkyCache = m;
+                    break;
+                }
+            }
+        }
+        if (goodSkyCache == null)
         {
             Shader procShader = Shader.Find("Skybox/Procedural");
             if (procShader != null)
             {
-                fallbackProceduralSkybox = new Material(procShader);
-                fallbackProceduralSkybox.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.85f, 1f));
-                fallbackProceduralSkybox.SetColor("_GroundColor", new Color(0.36f, 0.34f, 0.32f, 1f));
-                fallbackProceduralSkybox.SetFloat("_AtmosphereThickness", 0.85f);
-                fallbackProceduralSkybox.SetFloat("_Exposure", 1.15f);
+                goodSkyCache = new Material(procShader);
+                goodSkyCache.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.85f, 1f));
+                goodSkyCache.SetColor("_GroundColor", new Color(0.36f, 0.34f, 0.32f, 1f));
             }
         }
-        if (fallbackProceduralSkybox != null)
+        if (goodSkyCache != null)
         {
-            RenderSettings.skybox = fallbackProceduralSkybox;
+            RenderSettings.skybox = goodSkyCache;
             DynamicGI.UpdateEnvironment();
         }
     }
 }
+
 
 private void Start()
 {

@@ -727,6 +727,7 @@ public class UIManager : MonoBehaviour
 
 	public virtual void Update()
 	{
+		if (uiCameras == null || uiCameras.Length == 0) return;
 		time = Time.realtimeSinceStartup;
 		realtimeDelta = time - startTime;
 		startTime = time;

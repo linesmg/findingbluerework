@@ -108,18 +108,19 @@ public virtual IEnumerator FireOneShot()
 {
     Camera cam = GetMainCamera();
     if (cam == null) yield break;
-    Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-    Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value) ? aimHit.point : aimRay.GetPoint(100f);
-    Transform muzzle = GetMuzzleTransform();
-    Vector3 barrelPos = muzzle != null ? muzzle.position : cam.transform.position + cam.transform.right * 0.16f - cam.transform.up * 0.14f + cam.transform.forward * 0.45f;
-    float spreadMultiplier = GetSpreadMultiplier();
-    Vector3 spread = new Vector3(
-        UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier,
-        UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier, 0f);
-    Vector3 dirFromBarrel = (targetPoint - barrelPos).normalized;
-    dirFromBarrel = (dirFromBarrel + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
-    RaycastHit hit = default(RaycastHit);
-    if (Physics.Raycast(barrelPos, dirFromBarrel, out hit, range, layerMask.value))
+            Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        bool hasAimHit = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value);
+        Vector3 targetPoint = hasAimHit ? aimHit.point : aimRay.GetPoint(100f);
+        Transform muzzle = GetMuzzleTransform();
+        Vector3 barrelPos = muzzle != null ? muzzle.position : cam.transform.position + cam.transform.right * 0.16f - cam.transform.up * 0.14f + cam.transform.forward * 0.45f;
+        float spreadMultiplier = GetSpreadMultiplier();
+        Vector3 spread = new Vector3(
+            UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier,
+            UnityEngine.Random.Range(-0.01f, 0.01f) * inacuracy * spreadMultiplier, 0f);
+        Vector3 dirFromBarrel = (hasAimHit && aimHit.distance < 2.0f) ? cam.transform.forward : (targetPoint - barrelPos).normalized;
+        dirFromBarrel = (dirFromBarrel + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
+        RaycastHit hit = default(RaycastHit);
+        if (Physics.Raycast(cam.transform.position, dirFromBarrel, out hit, range, layerMask.value))
     {
         Vector3 contact = hit.point + hit.normal * UnityEngine.Random.Range(0.012f, 0.032f);
         Quaternion rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
