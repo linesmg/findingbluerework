@@ -711,13 +711,84 @@ public class WeaponManager : MonoBehaviour
 
     public virtual void SelectWeapon(int i)
     {
-        if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
+                GameObject wCamObj = GameObject.Find("Weapon Camera");
+        Camera wCam = wCamObj != null ? wCamObj.GetComponent<Camera>() : null;
+        if (wCam != null)
+        {
+            foreach (Renderer r in weaponsInUse[i].GetComponentsInChildren<Renderer>(true))
+            {
+                if (r != null) wCam.cullingMask |= (1 << r.gameObject.layer);
+            }
+        }
+
+                // Сбрасываем общий узел WeaponAnim, чтобы пистолет и бита не застревали в позе калаша
+        Transform cur = weaponsInUse[i].transform.parent;
+        while (cur != null)
+        {
+            if (cur.name == "WeaponAnim")
+            {
+                cur.localPosition = Vector3.zero;
+                cur.localRotation = Quaternion.identity;
+                Animation sharedAnim = cur.GetComponent<Animation>();
+                if (sharedAnim != null)
+                {
+                    sharedAnim.Stop();
+                    if (sharedAnim["Draw"] != null) { sharedAnim.Rewind("Draw"); sharedAnim.Play("Draw", PlayMode.StopAll); }
+                    else if (sharedAnim["draw"] != null) { sharedAnim.Rewind("draw"); sharedAnim.Play("draw", PlayMode.StopAll); }
+                }
+                break;
+            }
+            cur = cur.parent;
+        }
+
+
+if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
         {
             canSwitch = true;
             return;
         }
 
-        weaponsInUse[i].gameObject.SetActive(true);
+                bool isAk = weaponsInUse[i].name.ToLower().Contains("ak47");
+        foreach (Transform child in weaponsInUse[i].GetComponentsInChildren<Transform>(true))
+        {
+            if (child == null) continue;
+            string n = child.name.ToLower();
+            if (n.Contains("muzzle") || n.Contains("flash") || n.Contains("launcher") || n.Contains("orb") || n.Contains("trail")) continue;
+            if (isAk && n.Contains("colt")) continue;
+            if (!child.gameObject.activeSelf)
+                child.gameObject.SetActive(true);
+        }
+
+        // Смещаем АК-47 чуть правее (+0.2) и ниже (-0.08), чтобы не перекрывал центр экрана
+        if (weaponsInUse[i].name.ToLower().Contains("ak47"))
+        {
+            Transform scar = weaponsInUse[i].transform.Find("Scar");
+            if (scar != null)
+            {
+                scar.localPosition = new Vector3(0.35f, -0.57f, scar.localPosition.z);
+            }
+        }
+
+
+        // Если активна Weapon Camera — принудительно выставляем слой Player
+        GameObject weaponCamObj = GameObject.Find("Weapon Camera");
+        if (weaponCamObj != null && weaponCamObj.activeInHierarchy)
+        {
+            int playerLayer = LayerMask.NameToLayer("Player");
+            if (playerLayer < 0) playerLayer = 0;
+
+            Transform[] all = weaponsInUse[i].GetComponentsInChildren<Transform>(true);
+            foreach (Transform t in all)
+            {
+                if (t == null) continue;
+                string n = t.name.ToLower();
+                if (n.Contains("particle") || n.Contains("effect") || n.Contains("muzzle") ||
+                    n.Contains("flash")    || n.Contains("smoke")  || n.Contains("shell"))
+                    continue;
+                t.gameObject.layer = playerLayer;
+            }
+        }
+
         weaponsInUse[i].gameObject.SendMessage("DrawWeapon", SendMessageOptions.DontRequireReceiver);
 
         WeaponIndex weaponIndex = (WeaponIndex)weaponsInUse[i].gameObject.transform.GetComponent("WeaponIndex");

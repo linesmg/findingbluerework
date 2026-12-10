@@ -1,0 +1,12 @@
+[
+  {
+    "target": "Assets/Scripts/Assembly-CSharp/WeaponScriptNEW.cs",
+    "method_file": "patches/WeaponScriptNEW__SetWeaponRenderersEnabled.txt",
+    "before": "public virtual void Main()"
+  },
+  {
+    "target": "Assets/Scripts/Assembly-CSharp/WeaponScriptNEW1.cs",
+    "method_file": "patches/WeaponScriptNEW1__SetWeaponRenderersEnabled.txt",
+    "before": "private void ForceStopAnimations()"
+  }
+]

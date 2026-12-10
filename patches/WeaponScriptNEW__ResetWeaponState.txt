@@ -1,0 +1,24 @@
+    public virtual void ResetWeaponState()
+    {
+        StopAllCoroutines();
+        selected = true;
+        reloading = false;
+        draw = false;
+        playing = false;
+        bursting = false;
+        isFiring = false;
+        aiming = false;
+        launcjerReload = false;
+        canSwicthMode = true;
+        nextFireTime = 0f;
+        triggerTime = baseInaccuracyHIP;
+        curVect = Vector3.zero;
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+        if (muzzleLight != null) muzzleLight.enabled = false;
+        if (!Application.isPlaying) return;
+        if (hipPosition != Vector3.zero) transform.localPosition = hipPosition;
+        transform.localRotation = startLocalRotation;
+        if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
+        ResetAnimationToIdle();
+        RestoreCameraFov();
+    }

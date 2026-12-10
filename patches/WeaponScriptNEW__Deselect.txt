@@ -1,0 +1,12 @@
+    public virtual void Deselect()
+    {
+        ResetWeaponState();
+        selected = false;
+        if (hipPosition != Vector3.zero) transform.localPosition = hipPosition;
+        if (firstMode == fireMode.launcher && item != null && rocket != null)
+        {
+            Renderer r = rocket.GetComponent<Renderer>();
+            if (r != null) r.enabled = item.a5 > 0;
+            launcjerReload = false;
+        }
+    }

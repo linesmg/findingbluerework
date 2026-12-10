@@ -202,20 +202,23 @@ public class WeaponScriptNEW1 : MonoBehaviour
         return null;
     }
 
-    private Transform GetMuzzleTransform()
+        private Transform GetMuzzleTransform()
     {
-        Transform m = transform.Find("muzzle_flash");
-        if (m == null) m = transform.Find("muzzleFlash");
-        if (m == null)
+        Transform scar = transform.Find("Scar");
+        Transform searchRoot = scar != null ? scar : transform;
+        foreach (Transform t in searchRoot.GetComponentsInChildren<Transform>(true))
         {
-            Transform[] all = GetComponentsInChildren<Transform>(true);
-            foreach (Transform t in all)
-            {
-                if (t != null && (t.name == "muzzle_flash" || t.name == "muzzleFlash")) { m = t; break; }
-            }
+            if (t != null && t.gameObject.activeInHierarchy && (t.name == "muzzle_flash" || t.name == "muzzleFlash"))
+                return t;
         }
-        return m;
+        foreach (Transform t in searchRoot.GetComponentsInChildren<Transform>(true))
+        {
+            if (t != null && (t.name == "muzzle_flash" || t.name == "muzzleFlash"))
+                return t;
+        }
+        return null;
     }
+
 
     private Animation GetAnim() { if (weaponAnimation == null && weaponAnim != null) weaponAnimation = weaponAnim.GetComponent<Animation>(); return weaponAnimation; }
     private void PlayAnim(string clipName, bool rewind) { Animation a = GetAnim(); if (a == null || string.IsNullOrEmpty(clipName) || a[clipName] == null) return; if (rewind) a.Rewind(clipName); a.Play(clipName); }
@@ -249,10 +252,10 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (cachedAnimator == null) cachedAnimator = GetComponentInChildren<Animator>();
     }
 
-        public virtual void Start()
+    public virtual void Start()
     {
-        weaponCamera = GameObject.Find("WeaponCamera");
-        mainCamera   = GameObject.Find("MainCamera");
+        weaponCamera = GameObject.Find("Weapon Camera");
+        mainCamera   = GameObject.Find("Main Camera");
         player       = GameObject.Find("Player");
         if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
         if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
@@ -269,9 +272,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (firstMode == fireMode.launcher) GetRocketRenderer();
         if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag;
         if (item == null) AmmoInMag = bulletsPerMag;
-
-        // УБРАНА СТРОКА: if (autoSelectWhenNoLegacyUi && !LegacyUiAlive) { selected = true; StartCoroutine(DrawWeapon()); }
-        // WeaponManager сам вызовет DrawWeapon() при SelectWeapon().
     }
 
     public virtual void Update()
@@ -759,6 +759,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
     {
         draw = true;
         canSwicthMode = false;
+        SetWeaponRenderersEnabled(true);
         if (SoundEnabled) PlaySourceClip(soundDraw);
         PlayAnimStopAll("Draw");
         yield return new WaitForSeconds(drawTime);
@@ -767,6 +768,30 @@ public class WeaponScriptNEW1 : MonoBehaviour
         canSwicthMode = true;
         selected = true;
     }
+    private void SetWeaponRenderersEnabled(bool on)
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer r in renderers)
+        {
+            if (r == null) continue;
+            if (r == muzzleFlash) continue;
+            string n = r.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            r.enabled = on;
+        }
+
+        SkinnedMeshRenderer[] skinned = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        foreach (SkinnedMeshRenderer sr in skinned)
+        {
+            if (sr == null) continue;
+            string n = sr.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            sr.enabled = on;
+        }
+
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+    }
+
 private void ForceStopAnimations()
 {
     Animation a = GetAnim();
@@ -791,26 +816,29 @@ private void ForceStopAnimations()
     }
 }
 
-public virtual void OnEnable()
-{
-    Animation a = GetAnim();
-    if (a != null)
+    public virtual void OnEnable()
     {
-        a.Stop();
-        a.Rewind();
-        if (a["Idle"] != null) a.Play("Idle");
-        else if (a["Draw"] != null) a.Play("Draw");
-    }
-    
-    kickRotationOffset = Vector3.zero;
-    kickRotationVelocity = Vector3.zero;
-    if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
+        Animation a = GetAnim();
+        if (a != null)
+        {
+            a.Stop();
+            a.Rewind();
+            if (a["Idle"] != null) a.Play("Idle");
+            else if (a["Draw"] != null) a.Play("Draw");
+        }
 
-    // ОБЯЗАТЕЛЬНЫЙ СБРОС ФЛАГОВ ПРИ ВКЛЮЧЕНИИ
-    draw = false;
-    reloading = false;
-    selected = true;
-}
+        kickRotationOffset = Vector3.zero;
+        kickRotationVelocity = Vector3.zero;
+        if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
+
+        // ОБЯЗАТЕЛЬНЫЙ СБРОС ФЛАГОВ ПРИ ВКЛЮЧЕНИИ
+        draw = false;
+        reloading = false;
+        selected = true;
+
+        // Модель АК-47 должна отрисовываться после переключения слота
+        SetWeaponRenderersEnabled(true);
+    }
 
       public virtual void OnDisable()
     {
@@ -877,7 +905,7 @@ public virtual void OnEnable()
         if (cam != null) cam.fieldOfView = 60f;
         if (weaponCam != null) weaponCam.fieldOfView = 50f;
 
-        base.transform.localPosition = hipPosition;
+        if (hipPosition != Vector3.zero) base.transform.localPosition = hipPosition;
 
         if (firstMode == fireMode.launcher)
         {

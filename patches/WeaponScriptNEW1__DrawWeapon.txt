@@ -1,0 +1,13 @@
+    public virtual IEnumerator DrawWeapon()
+    {
+        draw = true;
+        canSwicthMode = false;
+        SetWeaponRenderersEnabled(true);
+        if (SoundEnabled) PlaySourceClip(soundDraw);
+        PlayAnimStopAll("Draw");
+        yield return new WaitForSeconds(drawTime);
+        draw = false;
+        reloading = false;
+        canSwicthMode = true;
+        selected = true;
+    }

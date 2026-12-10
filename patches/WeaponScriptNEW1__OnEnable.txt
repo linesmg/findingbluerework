@@ -1,0 +1,23 @@
+    public virtual void OnEnable()
+    {
+        Animation a = GetAnim();
+        if (a != null)
+        {
+            a.Stop();
+            a.Rewind();
+            if (a["Idle"] != null) a.Play("Idle");
+            else if (a["Draw"] != null) a.Play("Draw");
+        }
+
+        kickRotationOffset = Vector3.zero;
+        kickRotationVelocity = Vector3.zero;
+        if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
+
+        // ОБЯЗАТЕЛЬНЫЙ СБРОС ФЛАГОВ ПРИ ВКЛЮЧЕНИИ
+        draw = false;
+        reloading = false;
+        selected = true;
+
+        // Модель АК-47 должна отрисовываться после переключения слота
+        SetWeaponRenderersEnabled(true);
+    }

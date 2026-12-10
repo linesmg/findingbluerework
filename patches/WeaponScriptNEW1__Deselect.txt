@@ -1,0 +1,30 @@
+    public virtual void Deselect()
+    {
+        selected = false;
+        StopAllCoroutines();
+        ResetWeaponState();
+        ForceStopAnimations();
+
+        Camera cam = GetMainCamera();
+        if (cam != null) cam.fieldOfView = 60f;
+        if (weaponCam != null) weaponCam.fieldOfView = 50f;
+
+        if (hipPosition != Vector3.zero) base.transform.localPosition = hipPosition;
+
+        if (firstMode == fireMode.launcher)
+        {
+            Renderer r = GetRocketRenderer();
+            if (projectiles > 0)
+            {
+                if (r != null) r.enabled = true;
+                launcjerReload = false;
+            }
+            else if (r != null && projectiles == 0)
+            {
+                r.enabled = false;
+            }
+        }
+
+        MouseLook ml = GetActiveMouseLook();
+        if (ml != null) ml.ResetRecoil();
+    }

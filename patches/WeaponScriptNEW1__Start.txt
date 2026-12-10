@@ -1,0 +1,21 @@
+    public virtual void Start()
+    {
+        weaponCamera = GameObject.Find("Weapon Camera");
+        mainCamera   = GameObject.Find("Main Camera");
+        player       = GameObject.Find("Player");
+        if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
+        if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
+        if (player != null) playerBody = player.GetComponent<Rigidbody>();
+
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+        if (muzzleLight != null) muzzleLight.enabled = false;
+
+        bulletsLeft = bulletsPerMag;
+        currentMode = firstMode;
+        fireRate    = fireRateFirstMode;
+        aiming      = false;
+
+        if (firstMode == fireMode.launcher) GetRocketRenderer();
+        if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag;
+        if (item == null) AmmoInMag = bulletsPerMag;
+    }

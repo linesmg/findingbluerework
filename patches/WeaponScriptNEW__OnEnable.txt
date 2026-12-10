@@ -1,0 +1,13 @@
+    public virtual void OnEnable()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+
+        // ОБЯЗАТЕЛЬНЫЙ СБРОС
+        draw = false;
+        reloading = false;
+        selected = true;
+
+        // Гарантированно включаем все рендереры модели оружия, кроме muzzleFlash
+        SetWeaponRenderersEnabled(true);
+    }

@@ -1,0 +1,34 @@
+    public virtual void SelectWeapon(int i)
+    {
+        if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
+        {
+            canSwitch = true;
+            return;
+        }
+
+        weaponsInUse[i].gameObject.SetActive(true);
+
+        // Если активна Weapon Camera — принудительно выставляем слой Player
+        GameObject weaponCamObj = GameObject.Find("Weapon Camera");
+        if (weaponCamObj != null && weaponCamObj.activeInHierarchy)
+        {
+            int playerLayer = LayerMask.NameToLayer("Player");
+            if (playerLayer < 0) playerLayer = 0;
+
+            Transform[] all = weaponsInUse[i].GetComponentsInChildren<Transform>(true);
+            foreach (Transform t in all)
+            {
+                if (t == null) continue;
+                string n = t.name.ToLower();
+                if (n.Contains("particle") || n.Contains("effect") || n.Contains("muzzle") ||
+                    n.Contains("flash")    || n.Contains("smoke")  || n.Contains("shell"))
+                    continue;
+                t.gameObject.layer = playerLayer;
+            }
+        }
+
+        weaponsInUse[i].gameObject.SendMessage("DrawWeapon", SendMessageOptions.DontRequireReceiver);
+
+        WeaponIndex weaponIndex = (WeaponIndex)weaponsInUse[i].gameObject.transform.GetComponent("WeaponIndex");
+        if (weaponIndex != null) weaponToDrop = weaponIndex.setWeapon;
+    }

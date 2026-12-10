@@ -1,0 +1,23 @@
+    private void SetWeaponRenderersEnabled(bool on)
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer r in renderers)
+        {
+            if (r == null) continue;
+            if (r == muzzleFlash) continue;
+            string n = r.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            r.enabled = on;
+        }
+
+        SkinnedMeshRenderer[] skinned = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        foreach (SkinnedMeshRenderer sr in skinned)
+        {
+            if (sr == null) continue;
+            string n = sr.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            sr.enabled = on;
+        }
+
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+    }

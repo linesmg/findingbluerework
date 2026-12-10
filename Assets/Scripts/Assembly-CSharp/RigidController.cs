@@ -163,8 +163,10 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  	rb.freezeRotation = true;
  	rb.useGravity = false;
  	myTransform = base.transform;
- 	mainCameraGO = GameObject.FindWithTag("MainCamera");
- 	weaponCameraGO = GameObject.FindWithTag("WeaponCamera");
+ 		Transform camRoot = transform.Find("MainCameraRoot");
+	mainCameraGO = camRoot != null ? camRoot.gameObject : GameObject.Find("Main Camera");
+	Transform weapRoot = transform.Find("WeaponCameraRoot");
+	weaponCameraGO = weapRoot != null ? weapRoot.gameObject : GameObject.Find("Weapon Camera");
  	CapsuleCollider capsuleCollider = (CapsuleCollider)base.gameObject.GetComponent(typeof(CapsuleCollider));
  	rayDistance = capsuleCollider.height * 0.5f + capsuleCollider.radius;
  	cachedWeaponsAnim = GetAnimComponent(playerWeapons);

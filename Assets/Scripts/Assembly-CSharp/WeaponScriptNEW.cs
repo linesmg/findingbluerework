@@ -116,8 +116,10 @@ public class WeaponScriptNEW : MonoBehaviour
     public EZButtoncs mbt; 
     public Transform target;
     
+    private Vector3 startLocalPosition;
     private Quaternion startLocalRotation; 
-    private Quaternion kickStartLocalRotation; 
+    private Quaternion kickStartLocalRotation;
+
     private bool switchModeButtonMissing;
     
     [HideInInspector] public int weaponSlot = -1;
@@ -179,63 +181,95 @@ public class WeaponScriptNEW : MonoBehaviour
         if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
         GameObject mbtObj = GameObject.Find("EZButtonController"); 
         if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
+        startLocalPosition = transform.localPosition;
         startLocalRotation = transform.localRotation; 
         kickStartLocalRotation = kickGO != null ? kickGO.localRotation : Quaternion.identity;
     }
     
-            public virtual void OnEnable() 
-    { 
-        StopAllCoroutines(); 
-        ResetWeaponState(); 
-        
+    public virtual void OnEnable()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+
         // ОБЯЗАТЕЛЬНЫЙ СБРОС
         draw = false;
         reloading = false;
         selected = true;
+
+        // Гарантированно включаем все рендереры модели оружия, кроме muzzleFlash
+        SetWeaponRenderersEnabled(true);
     }
-    public virtual void OnDisable() { StopAllCoroutines(); ResetWeaponState(); if (mainCam != null) mainCam.fieldOfView = 60f; }
+    public virtual void OnDisable()
+    {
+        StopAllCoroutines();
+        ResetWeaponState();
+        Camera cam = GetMainCamera();
+        if (cam != null) cam.fieldOfView = 60f;
+    }
     
     public virtual void ResetWeaponState()
     {
-        StopAllCoroutines(); 
+        StopAllCoroutines();
         selected = true;
-        reloading = false; 
-        draw = false; 
-        playing = false; 
-        bursting = false; 
-        isFiring = false; 
-        aiming = false; 
-        launcjerReload = false; 
-        canSwicthMode = true; 
-        nextFireTime = 0f; 
-        triggerTime = baseInaccuracyHIP; 
+        reloading = false;
+        draw = false;
+        playing = false;
+        bursting = false;
+        isFiring = false;
+        aiming = false;
+        launcjerReload = false;
+        canSwicthMode = true;
+        nextFireTime = 0f;
+        triggerTime = baseInaccuracyHIP;
         curVect = Vector3.zero;
-        if (muzzleFlash != null) muzzleFlash.enabled = false; 
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
         if (muzzleLight != null) muzzleLight.enabled = false;
         if (!Application.isPlaying) return;
-        transform.localPosition = hipPosition; 
-        transform.localRotation = startLocalRotation; 
+        transform.localPosition = (hipPosition != Vector3.zero) ? hipPosition : startLocalPosition;
+        transform.localRotation = startLocalRotation;
         if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
-        ResetAnimationToIdle(); 
+        ResetAnimationToIdle();
         RestoreCameraFov();
     }
     
-    private void ResetAnimationToIdle() { 
-        if (weaponAnim == null) return; 
-        Animation anim = weaponAnim.GetComponent<Animation>(); 
-        if (anim == null) { 
-            Animator animator = weaponAnim.GetComponentInChildren<Animator>(true); 
-            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null) { 
-                animator.Rebind(); animator.Update(0f); 
-            } 
-            return; 
-        } 
-        anim.Stop(); 
-        AnimationState idle = FindState(anim, "Idle"); 
-        if (idle == null) idle = FindState(anim, "Draw"); 
-        if (idle != null) { idle.time = 0f; idle.speed = 1f; idle.weight = 1f; anim.Play(idle.name); } 
-        else { anim.Rewind(); }
-        anim.Sample(); 
+    private void ResetAnimationToIdle()
+    {
+        // Сбрасываем ВСЕ Animation (и на weaponAnim, и на дочерних мешах пистолета 1004colt-fire / FPS_Weapon)
+        List<Animation> anims = new List<Animation>();
+        if (weaponAnim != null)
+        {
+            Animation rootAnim = weaponAnim.GetComponent<Animation>();
+            if (rootAnim != null) anims.Add(rootAnim);
+        }
+        foreach (Animation childAnim in GetComponentsInChildren<Animation>(true))
+        {
+            if (childAnim != null && !anims.Contains(childAnim)) anims.Add(childAnim);
+        }
+
+        foreach (Animation anim in anims)
+        {
+            anim.Stop();
+            anim.Rewind();
+            AnimationState idle = FindState(anim, "Idle");
+            if (idle == null) idle = FindState(anim, "Draw");
+            if (idle != null)
+            {
+                idle.time = 0f;
+                idle.speed = 1f;
+                idle.weight = 1f;
+                anim.Play(idle.name, PlayMode.StopAll);
+                anim.Sample();
+            }
+        }
+
+        foreach (Animator animator in GetComponentsInChildren<Animator>(true))
+        {
+            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+            {
+                animator.Rebind();
+                animator.Update(0f);
+            }
+        }
     }
     
     private void RestoreCameraFov() { 
@@ -247,17 +281,17 @@ public class WeaponScriptNEW : MonoBehaviour
     
     public virtual void Start()
     {
-        weaponCamera = GameObject.Find("WeaponCamera"); 
-        mainCamera = GameObject.Find("MainCamera"); 
-        player = GameObject.Find("Player");
-        if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>(); 
+        weaponCamera = GameObject.Find("Weapon Camera");
+        mainCamera   = GameObject.Find("Main Camera");
+        player       = GameObject.Find("Player");
+        if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
         if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
-        if (muzzleFlash != null) muzzleFlash.enabled = false; 
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
         if (muzzleLight != null) muzzleLight.enabled = false;
-        currentMode = firstMode; 
-        fireRate = fireRateFirstMode; 
-        aiming = false; 
-        if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag; 
+        currentMode = firstMode;
+        fireRate = fireRateFirstMode;
+        aiming = false;
+        if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag;
         bulletsLeft = CurrentAmmo;
     }
     
@@ -570,20 +604,48 @@ public class WeaponScriptNEW : MonoBehaviour
     
     public virtual void EnableProjectileRenderer() { if (rocket == null) return; Renderer r = rocket.GetComponent<Renderer>(); if (r != null) r.enabled = true; }
     
-    public virtual IEnumerator DrawWeapon() { 
-        draw = true; selected = false; canSwicthMode = false; 
-        if (SoundOn) PlayClip(soundDraw); 
-        PlayWeaponAnimation("Draw", true); 
-        yield return new WaitForSeconds(Mathf.Max(0.01f, drawTime)); 
-        draw = false; reloading = false; canSwicthMode = true; selected = true; 
+        public virtual IEnumerator DrawWeapon()
+    {
+        ResetAnimationToIdle();
+        draw = true;
+        reloading = false;
+        canSwicthMode = false;
+        selected = true;
+        SetWeaponRenderersEnabled(true);
+        if (weaponAnim != null)
+        {
+            Animation a = weaponAnim.GetComponent<Animation>();
+            if (a != null && a["Draw"] != null)
+            {
+                a["Draw"].speed = 1f;
+                a.Rewind("Draw");
+                a.Play("Draw", PlayMode.StopAll);
+            }
+        }
+        if ((stScript == null || stScript.soundOn == 0) && soundDraw != null)
+        {
+            AudioSource src = GetComponent<AudioSource>();
+            if (src != null)
+            {
+                src.clip = soundDraw;
+                src.Play();
+            }
+        }
+        yield return new WaitForSeconds(drawTime);
+        draw = false;
+        canSwicthMode = true;
     }
-    
-    public virtual void Deselect() { 
-        ResetWeaponState(); 
+    public virtual void Deselect()
+    {
+        ResetWeaponState();
         selected = false;
-        if (firstMode == fireMode.launcher && item != null && rocket != null) { 
-            Renderer r = rocket.GetComponent<Renderer>(); if (r != null) r.enabled = item.a5 > 0; launcjerReload = false; 
-        } 
+        transform.localPosition = (hipPosition != Vector3.zero) ? hipPosition : startLocalPosition;
+        if (firstMode == fireMode.launcher && item != null && rocket != null)
+        {
+            Renderer r = rocket.GetComponent<Renderer>();
+            if (r != null) r.enabled = item.a5 > 0;
+            launcjerReload = false;
+        }
     }
     
     public virtual void KickBack()
@@ -627,6 +689,30 @@ public class WeaponScriptNEW : MonoBehaviour
         if (crossFade) animation.CrossFade(state.name); else animation.Play(state.name); 
     }
     
+    private void SetWeaponRenderersEnabled(bool on)
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer r in renderers)
+        {
+            if (r == null) continue;
+            if (r == muzzleFlash) continue;
+            string n = r.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            r.enabled = on;
+        }
+
+        SkinnedMeshRenderer[] skinned = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        foreach (SkinnedMeshRenderer sr in skinned)
+        {
+            if (sr == null) continue;
+            string n = sr.name.ToLower();
+            if (n.Contains("muzzle")) continue;
+            sr.enabled = on;
+        }
+
+        if (muzzleFlash != null) muzzleFlash.enabled = false;
+    }
+
     public virtual void Main() { }
 
     private Transform GetMuzzleTransform()
