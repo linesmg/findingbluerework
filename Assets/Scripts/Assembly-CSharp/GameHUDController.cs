@@ -125,8 +125,47 @@ private void Awake()
     ParseSceneName(SceneManager.GetActiveScene().name);
 }
 
+private static Material fallbackProceduralSkybox;
+
+private void EnsureValidSkybox()
+{
+    Material current = RenderSettings.skybox;
+    bool needReplace = (current == null || current.shader == null || !current.shader.isSupported);
+    if (!needReplace && current != null)
+    {
+        string matName = current.name.ToLower();
+        if (matName.Contains("default") || matName.Contains("white") || matName.Contains("none"))
+            needReplace = true;
+        else if (current.HasProperty("_Tex") && current.GetTexture("_Tex") == null)
+            needReplace = true;
+        else if (current.HasProperty("_FrontTex") && current.GetTexture("_FrontTex") == null)
+            needReplace = true;
+    }
+    if (needReplace)
+    {
+        if (fallbackProceduralSkybox == null)
+        {
+            Shader procShader = Shader.Find("Skybox/Procedural");
+            if (procShader != null)
+            {
+                fallbackProceduralSkybox = new Material(procShader);
+                fallbackProceduralSkybox.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.85f, 1f));
+                fallbackProceduralSkybox.SetColor("_GroundColor", new Color(0.36f, 0.34f, 0.32f, 1f));
+                fallbackProceduralSkybox.SetFloat("_AtmosphereThickness", 0.85f);
+                fallbackProceduralSkybox.SetFloat("_Exposure", 1.15f);
+            }
+        }
+        if (fallbackProceduralSkybox != null)
+        {
+            RenderSettings.skybox = fallbackProceduralSkybox;
+            DynamicGI.UpdateEnvironment();
+        }
+    }
+}
+
 private void Start()
 {
+    EnsureValidSkybox();
     Camera[] allCams = FindObjectsOfType<Camera>(true);
     foreach (Camera cam in allCams)
     {

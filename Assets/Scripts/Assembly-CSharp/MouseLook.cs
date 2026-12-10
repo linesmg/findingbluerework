@@ -49,17 +49,15 @@ public class MouseLook : MonoBehaviour
             }
         }
 
-        if (cameraTransform == null)
+                Camera cam = GetComponent<Camera>();
+        if (cam == null) cam = GetComponentInChildren<Camera>();
+        if (cam != null) cameraTransform = cam.transform;
+        else if (cameraTransform == null)
         {
-            Camera cam = GetComponent<Camera>();
-            if (cam == null) cam = GetComponentInChildren<Camera>();
-            if (cam != null) cameraTransform = cam.transform;
-            else
-            {
-                GameObject camObj = GameObject.FindWithTag("MainCamera");
-                if (camObj != null) cameraTransform = camObj.transform;
-            }
+            GameObject camObj = GameObject.Find("Main Camera");
+            if (camObj != null) cameraTransform = camObj.transform;
         }
+
 
         if (playerBody != null)
         {
