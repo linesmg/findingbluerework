@@ -315,11 +315,17 @@ public class BreakableObject1 : MonoBehaviour
 		durability = 5f;
 	}
 
-	public virtual void Start()
+		public virtual void Start()
 	{
-		Material material = base.transform.Find("object").GetChild(0).GetComponent<Renderer>()
-			.material;
+		Transform obj = base.transform.Find("object");
+		if (obj != null && obj.childCount > 0)
+		{
+			Renderer r = obj.GetChild(0).GetComponent<Renderer>();
+			if (r != null) { Material material = r.material; }
+		}
 	}
+
+
 
 	public virtual void ApplyDamage(float damage)
 	{

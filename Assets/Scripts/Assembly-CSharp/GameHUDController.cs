@@ -259,7 +259,7 @@ private void Start()
     UpdateHealthUI();
     ApplyAudioVolumes();
 
-    
+
 }
 
     private void Update()
@@ -321,10 +321,10 @@ private void Start()
                     Destroy(go);
             }
         }
-            } 
+            }
         }
     }
-    
+
 
             private void LateUpdate()
     {
@@ -356,7 +356,7 @@ private void Start()
             Cursor.visible = false;
         }
     }
-    
+
 
 
 
@@ -689,6 +689,35 @@ private void Start()
             if (go != null && go.name.StartsWith("Stamp"))
                 Destroy(go);
         }
+                if (isWin && stage > 0)
+        {
+            int nextStage = stage + 1;
+            int nextChapter = chapter;
+            if (nextStage > 6)
+            {
+                nextStage = 1;
+                nextChapter = Mathf.Min(chapter + 1, 11);
+            }
+
+            int curMaxLvl = Mathf.Max(PlayerPrefs.GetInt("MaxUnlockedLevel", 1), PreviewLabs.PlayerPrefs.GetInt("MaxUnlockedLevel", 1));
+            if (nextChapter > curMaxLvl)
+            {
+                PlayerPrefs.SetInt("MaxUnlockedLevel", nextChapter);
+                PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", nextChapter);
+            }
+
+            string stgKey = $"Level_{nextChapter}_UnlockedStage";
+            int curMaxStg = Mathf.Max(PlayerPrefs.GetInt(stgKey, 1), PreviewLabs.PlayerPrefs.GetInt(stgKey, 1));
+            if (nextStage > curMaxStg)
+            {
+                PlayerPrefs.SetInt(stgKey, nextStage);
+                PreviewLabs.PlayerPrefs.SetInt(stgKey, nextStage);
+            }
+
+            PlayerPrefs.Save();
+            try { PreviewLabs.PlayerPrefs.Flush(); } catch { }
+        }
+
 
 
 
@@ -849,7 +878,7 @@ private void Start()
             stage = int.Parse(numbers[2].ToString());
         }
     }
-    
+
 
             private void OnPauseSoundChanged(float val)
     {

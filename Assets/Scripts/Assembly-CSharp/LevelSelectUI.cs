@@ -101,7 +101,7 @@ public class LevelSelectUI : MonoBehaviour
                 stageButtons[i].gameObject.AddComponent<UIButtonJuicyAnimator>();
 
         }
-        
+
 
         if (stagesBackButton != null)
         {
@@ -131,14 +131,18 @@ public class LevelSelectUI : MonoBehaviour
         return total;
     }
 
-        public void RefreshLevelLocks()
+            public void RefreshLevelLocks()
     {
-        int maxUnlockedLevel = PlayerPrefs.GetInt("MaxUnlockedLevel", 1);
+        bool hasKey = PreviewLabs.PlayerPrefs.GetInt("openall", 0) == 1 || PlayerPrefs.GetInt("AllUnlocked", 0) == 1;
+        int maxUnlockedLevel = Mathf.Max(
+            PlayerPrefs.GetInt("MaxUnlockedLevel", 1),
+            PreviewLabs.PlayerPrefs.GetInt("MaxUnlockedLevel", 1)
+        );
 
         for (int i = 0; i < levelButtons.Length; i++)
         {
             int levelNum = i + 1;
-            bool isLocked = levelNum > maxUnlockedLevel;
+            bool isLocked = !hasKey && (levelNum > maxUnlockedLevel);
 
             TMP_Text label = levelButtons[i].GetComponentInChildren<TMP_Text>();
             if (label != null)
@@ -147,6 +151,7 @@ public class LevelSelectUI : MonoBehaviour
             SetButtonLocked(levelButtons[i], isLocked);
         }
     }
+
 
     private void OpenLevel(int levelNum)
     {
@@ -157,13 +162,19 @@ public class LevelSelectUI : MonoBehaviour
         levelSelectPanel.SetActive(false);
         stagesPanel.SetActive(true);
 
-        int unlockedStage = PlayerPrefs.GetInt($"Level_{levelNum}_UnlockedStage", 1);
+                bool hasKey = PreviewLabs.PlayerPrefs.GetInt("openall", 0) == 1 || PlayerPrefs.GetInt("AllUnlocked", 0) == 1;
+        int unlockedStage = Mathf.Max(
+            PlayerPrefs.GetInt($"Level_{levelNum}_UnlockedStage", 1),
+            PreviewLabs.PlayerPrefs.GetInt($"Level_{levelNum}_UnlockedStage", 1)
+        );
+
 
         for (int i = 0; i < stageButtons.Length; i++)
         {
             int stageNum = i + 1;
             int stars = GetStageStars(levelNum, stageNum);
-            bool isLocked = (stageNum > unlockedStage) && (stars == 0);
+            bool isLocked = !hasKey && (stageNum > unlockedStage) && (stars == 0);
+
 
             TMP_Text label = stageButtons[i].GetComponentInChildren<TMP_Text>();
             if (label != null)

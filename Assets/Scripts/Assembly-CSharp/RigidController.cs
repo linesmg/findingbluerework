@@ -93,6 +93,7 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  public GameObject playerWeapons;
  public bool grounded;
  private bool sliding;
+ private float airStartY;
  private float speed;
  private bool limitDiagonalSpeed;
  private bool crouching;
@@ -283,6 +284,12 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  	{
  		GetComponent<Rigidbody>().AddForce(new Vector3(0f, (0f - gravity + gravitySkillLevel) * GetComponent<Rigidbody>().mass, 0f));
  	}
+
+	if (grounded)
+	{
+		airStartY = myTransform.position.y;
+	}
+
  	grounded = false;
  	onLadder = false;
  }
@@ -315,7 +322,7 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  	GetComponent<Rigidbody>().velocity = vector;
  	Vector3 vector2 = vector;
  }
- public virtual void OnCollisionEnter(Collision collision)
+  public virtual void OnCollisionEnter(Collision collision)
  {
  	if (!grounded)
  	{
@@ -324,20 +331,22 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  		ContactPoint[] contacts = collision.contacts;
  		for (int i = 0; i < contacts.Length; i++)
  		{
- 			if (contacts[i].normal.y > 0.5f)
+ 			if (contacts[i].normal.y > 0.6f)
  			{
  				isLanding = true;
  			}
  		}
+ 		float fallDistance = airStartY - myTransform.position.y;
  		float fallSpeed = 0f - collision.relativeVelocity.y;
- 		if (isLanding && !(fallSpeed <= 25f) && runSpeed != 50f)
+ 		if (isLanding && fallDistance > 5.5f && fallSpeed > 14f && runSpeed != 50f)
  		{
- 			float num = fallSpeed * (float)fallDamageMultiplier;
- 			Debug.Log("FallDamage" + num);
- 			SendMessage("PlayerDamage", num, SendMessageOptions.DontRequireReceiver);
+ 			float dmg = (fallDistance - 4.5f) * 14f * Mathf.Max(1, fallDamageMultiplier);
+ 			SendMessage("PlayerDamage", dmg, SendMessageOptions.DontRequireReceiver);
  		}
+ 		airStartY = myTransform.position.y;
  	}
  }
+
  public virtual float CalculateJumpVerticalSpeed()
  {
  	return Mathf.Sqrt(2f * jumpHeight * gravity);
@@ -420,7 +429,7 @@ internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnume
  		weaponCameraGO.transform.localPosition = vector5;
  		Vector3 vector6 = vector5;
  	}
- 	
+
  	bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
  	if (crouchHeld)
  	{

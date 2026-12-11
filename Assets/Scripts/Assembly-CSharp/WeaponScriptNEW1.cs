@@ -27,6 +27,8 @@ public class WeaponScriptNEW1 : MonoBehaviour
     public int damage = 50;
     public int bulletsPerMag = 50;
     public int magazines = 5;
+    public bool enableAutoReload = false; // Включишь true для мультиплеера
+
 
     private float fireRate = 0.1f;
     public float fireRateFirstMode  = 0.1f;
@@ -424,22 +426,25 @@ public class WeaponScriptNEW1 : MonoBehaviour
         selected = true; canSwicthMode = true;
     }
 
-    public virtual void fireSemi()
+                public virtual void fireSemi()
     {
         if (reloading || draw) return;
         if (!NoLimits && AmmoInMag <= 0)
         {
-            if (magazines > 0) StartCoroutine(Reload());
-            else               StartCoroutine(OutOfAmmo());
+            if (enableAutoReload && magazines > 0) StartCoroutine(Reload());
+            else                                   StartCoroutine(OutOfAmmo());
             return;
         }
         if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
         while (nextFireTime < Time.time)
         {
+            if (!NoLimits && AmmoInMag <= 0) break;
             StartCoroutine(fireOneBullet());
             nextFireTime = Time.time + fireRate;
         }
     }
+
+
 
     public virtual void fireLauncher()
     {
@@ -475,22 +480,20 @@ public class WeaponScriptNEW1 : MonoBehaviour
                 nextFireTime = Time.time + fireRate;
             }
         }
-        else if (!NoLimits && AmmoInMag <= 0)
+                else if (!NoLimits && AmmoInMag <= 0)
         {
-            if (magazines > 0) StartCoroutine(Reload());
-            else               StartCoroutine(OutOfAmmo());
+            if (enableAutoReload && magazines > 0) StartCoroutine(Reload());
+            else                                   StartCoroutine(OutOfAmmo());
         }
-        bursting = false;
     }
 
-    public virtual IEnumerator fireOneBullet()
+        public virtual IEnumerator fireOneBullet()
     {
         if (nextFireTime > Time.time || draw)
         {
-            if (item != null && item.a1 <= 0 && !NoLimits) StartCoroutine(OutOfAmmo());
+            if (AmmoInMag <= 0 && !NoLimits) StartCoroutine(OutOfAmmo());
             yield break;
         }
-
         // Burst heat accumulation
         if (Time.time - lastFireTime < 0.25f)
             burstHeat = Mathf.Min(burstHeat + 0.35f, 1.4f);
@@ -596,16 +599,17 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (Physics.Raycast(position, direction, out hit2, range, layerMask.value) && hit2.rigidbody != null)
                 hit2.rigidbody.AddForceAtPosition(force * direction, hit2.point);
         }
-        if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f);
+                if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f);
         m_LastFrameShot = Time.frameCount;
         PlayAnim("Fire", true);
 
-        if (item != null && !NoLimits)
+        if (!NoLimits)
         {
-            item.a1 = Mathf.Max(0, item.a1 - 1);
-            bulletsLeft = item.a1;
+            AmmoInMag = Mathf.Max(0, AmmoInMag - 1);
+            bulletsLeft = AmmoInMag;
         }
     }
+
 
     private float GetSpreadMultiplier()
     {
@@ -814,20 +818,20 @@ private void ForceStopAnimations()
     Animation a = GetAnim();
     if (a != null)
     {
-        a.Stop(); 
-        if (a["Idle"] != null) 
+        a.Stop();
+        if (a["Idle"] != null)
         {
             a.Play("Idle");
         }
-        else if (a["Draw"] != null) 
+        else if (a["Draw"] != null)
         {
             a.Play("Draw");
         }
     }
-    
+
     kickRotationOffset = Vector3.zero;
     kickRotationVelocity = Vector3.zero;
-    if (kickGO != null) 
+    if (kickGO != null)
     {
         kickGO.localRotation = kickStartLocalRotation;
     }
@@ -861,7 +865,7 @@ private void ForceStopAnimations()
     {
         StopAllCoroutines();
         ResetWeaponState();
-        
+
         if (cachedAnimator != null)
         {
             cachedAnimator.Rebind();
@@ -875,10 +879,10 @@ private void ForceStopAnimations()
             a.Rewind();
             if (a["Idle"] != null) a.Play("Idle");
         }
-        
+
         Camera cam = GetMainCamera();
         if (cam != null) cam.fieldOfView = 60f;
-        
+
         MouseLook ml = GetActiveMouseLook();
         if (ml != null) ml.ResetRecoil();
     }

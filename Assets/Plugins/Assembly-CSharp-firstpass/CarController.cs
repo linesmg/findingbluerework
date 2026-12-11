@@ -67,9 +67,10 @@ public class CarController : MonoBehaviour
 		}
 	}
 
-	private void Start()
+		private void Start()
 	{
-		ttp = GameObject.Find("EZButtonController").GetComponent<EZButtoncs>();
+		GameObject ezObj = GameObject.Find("EZButtonController");
+		if (ezObj != null) ttp = ezObj.GetComponent<EZButtoncs>();
 		if (centerOfMass != null)
 		{
 			GetComponent<Rigidbody>().centerOfMass = centerOfMass.localPosition;
@@ -78,19 +79,18 @@ public class CarController : MonoBehaviour
 		drivetrain = GetComponent(typeof(Drivetrain)) as Drivetrain;
 	}
 
-	private void Update()
+
+
+		private void Update()
 	{
-		if (controlsEnabled)
-		{
-			soundScript.playerIn = true;
-		}
-		else
-		{
-			soundScript.playerIn = false;
-		}
+		if (soundScript != null)
+			soundScript.playerIn = controlsEnabled;
+
+		if (wheels == null || wheels.Length == 0 || drivetrain == null) return;
+
 		Vector3 forward = base.transform.forward;
 		float magnitude = GetComponent<Rigidbody>().velocity.magnitude;
-		Vector3 lhs = GetComponent<Rigidbody>().velocity * (1f / magnitude);
+		Vector3 lhs = magnitude > 0.001f ? (GetComponent<Rigidbody>().velocity * (1f / magnitude)) : forward;
 		float num = 0f - Mathf.Asin(Mathf.Clamp(Vector3.Cross(lhs, forward).y, -1f, 1f));
 		float num2 = num / (wheels[0].maxSteeringAngle * ((float)Math.PI / 180f));
 		if (magnitude < 1f)
@@ -98,8 +98,9 @@ public class CarController : MonoBehaviour
 			num2 = 0f;
 		}
 		float num3 = 0f;
-		VCAnalogJoystickBase instance = VCAnalogJoystickBase.GetInstance("ezstick");
-		if (controlsEnabled)
+		VCAnalogJoystickBase instance = null;
+		try { instance = VCAnalogJoystickBase.GetInstance("ezstick"); } catch { }
+		if (controlsEnabled && instance != null)
 		{
 			num3 = instance.AxisX;
 		}
@@ -137,12 +138,13 @@ public class CarController : MonoBehaviour
 				steering = num3;
 			}
 		}
-		bool flag = ttp.btactive88;
-		bool flag2 = ttp.btactive99;
+		bool flag = (ttp != null && ttp.btactive88) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+		bool flag2 = (ttp != null && ttp.btactive99) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
 		if (drivetrain.automatic && drivetrain.gear == 0 && controlsEnabled)
 		{
-			flag = ttp.btactive99;
-			flag2 = ttp.btactive88;
+			bool tmp = flag;
+			flag = flag2;
+			flag2 = tmp;
 		}
 		if (Input.GetKey(KeyCode.LeftShift) && controlsEnabled)
 		{

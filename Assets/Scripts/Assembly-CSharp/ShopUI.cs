@@ -27,7 +27,7 @@ public class ShopUI : MonoBehaviour
 
     [Header("Настройки магазина")]
     public GameObject shopPanel;
-    
+
     [Header("Витрина (автогенерация или ручные карточки)")]
     public Transform itemsContainer;
     public ShopCardUI cardPrefab;
@@ -234,14 +234,14 @@ public class ShopUI : MonoBehaviour
 
         isRefundMode = false;
         confirmBuyPopup.SetActive(true);
-        
+
         // Возвращаем исходные позиции
         if (popupTitleText != null) popupTitleText.rectTransform.anchoredPosition = defaultTitlePos;
         if (popupDescriptionText != null) popupDescriptionText.rectTransform.anchoredPosition = defaultDescPos;
 
         if (popupTitleText != null) popupTitleText.text = item.title;
         if (popupDescriptionText != null) popupDescriptionText.text = item.description;
-        
+
         if (popupItemIcon != null)
         {
             popupItemIcon.sprite = item.icon;
@@ -368,7 +368,7 @@ public class ShopUI : MonoBehaviour
             confirmBuyPopup.SetActive(false);
         selectedItemIndex = -1;
         isRefundMode = false;
-        
+
         if (popupTitleText != null) popupTitleText.color = Color.white;
 
         // Безопасное восстановление стандартного обработчика
@@ -516,7 +516,7 @@ public class ShopUI : MonoBehaviour
             }
             if (popupDescriptionText != null)
             {
-                popupDescriptionText.text = "This action will permanently remove ALL your weapon and health upgrades without refunding gold (Stage Key is kept). Are you sure?";
+                popupDescriptionText.text = "This action will permanently remove ALL your weapon and health upgrades without refunding gold. Are you sure?";
                 // Поднимаем описание вверх
                 popupDescriptionText.rectTransform.anchoredPosition = new Vector2(defaultDescPos.x, 25f);
             }
@@ -528,7 +528,7 @@ public class ShopUI : MonoBehaviour
                 if (popupItemIcon.transform.parent != null)
                     popupItemIcon.transform.parent.gameObject.SetActive(false);
             }
-            
+
             if (popupPriceText != null) popupPriceText.text = "";
 
             if (confirmYesButtonText != null) confirmYesButtonText.text = "REMOVE";
@@ -545,17 +545,26 @@ public class ShopUI : MonoBehaviour
         }
     }
 
-    public void ResetShopPurchases()
+        public void ResetShopPurchases()
     {
-        // Убрали "openall" из массива, чтобы ключ не сбрасывался
-        string[] keys = { "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "energy" };
+        string[] keys = { "openall", "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "energy" };
         foreach (string key in keys)
         {
             PreviewLabs.PlayerPrefs.SetInt(key, 0);
         }
         PreviewLabs.PlayerPrefs.Flush();
-        
+
+        PlayerPrefs.SetInt("AllUnlocked", 0);
+        PlayerPrefs.SetInt("MaxUnlockedLevel", 1);
+        for (int i = 1; i <= 11; i++)
+            PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 1);
+        PlayerPrefs.Save();
+
+        if (levelSelectUI != null)
+            levelSelectUI.RefreshLevelLocks();
+
         RefreshShop();
-        Debug.Log("[ShopUI] Все покупки (кроме ключа) сброшены.");
+        Debug.Log("[ShopUI] Все покупки (включая ключ) и прогресс сброшены.");
     }
+
 }

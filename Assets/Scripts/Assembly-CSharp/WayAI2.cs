@@ -91,7 +91,7 @@ public class WayAI2 : MonoBehaviour
 					if (state != 1)
 					{
 						_0024self__00241026.onOff = true;
-						_0024self__00241026.anim.GetComponent<Animation>().CrossFade(_0024self__00241026.idleAnim);
+						_0024self__00241026.anim.GetComponent<Animation>().CrossFadeSafe(_0024self__00241026.idleAnim);
 						_0024self__00241026.sc.playIn = false;
 						num = (Yield(2, new WaitForSeconds(_0024self__00241026.idleTime)) ? 1 : 0);
 						goto IL_00d1;
@@ -99,7 +99,7 @@ public class WayAI2 : MonoBehaviour
 				}
 				else
 				{
-					_0024self__00241026.anim.GetComponent<Animation>().CrossFade(_0024self__00241026.walkAnim);
+					_0024self__00241026.anim.GetComponent<Animation>().CrossFadeSafe(_0024self__00241026.walkAnim);
 					_0024self__00241026.sc.playIn = true;
 					_0024self__00241026.onOff = false;
 					YieldDefault(1);
@@ -312,14 +312,14 @@ public class WayAI2 : MonoBehaviour
 			if (!(magnitude <= (float)dontComeCloserRange))
 			{
 				moveSpeed = runSpeed;
-				anim.GetComponent<Animation>().CrossFade(walkAnim);
+				anim.GetComponent<Animation>().CrossFadeSafe(walkAnim);
 				sc.playIn = true;
 			}
 			else
 			{
 				moveSpeed = 0f;
 				anim.GetComponent<Animation>()[attackIdleAnim].speed = idleSpeed;
-				anim.GetComponent<Animation>().CrossFade(attackIdleAnim);
+				anim.GetComponent<Animation>().CrossFadeSafe(attackIdleAnim);
 				sc.playIn = false;
 			}
 			myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;
@@ -329,7 +329,7 @@ public class WayAI2 : MonoBehaviour
 			{
 				sc.playIn = false;
 				anim.GetComponent<Animation>()[attackAnim].speed = attackSpeed;
-				anim.GetComponent<Animation>().CrossFade(attackAnim);
+				anim.GetComponent<Animation>().CrossFadeSafe(attackAnim);
 				StartCoroutine(damageCall());
 				attackTime = Time.time + attackRepeatTime;
 			}

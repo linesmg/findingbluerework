@@ -147,7 +147,7 @@ public class WayAI2withWeapon : MonoBehaviour
 					if (state != 1)
 					{
 						_0024self__00241044.onOff = true;
-						_0024self__00241044.anim.GetComponent<Animation>().CrossFade(_0024self__00241044.idleAnim);
+						_0024self__00241044.anim.GetComponent<Animation>().CrossFadeSafe(_0024self__00241044.idleAnim);
 						_0024self__00241044.sc.playIn = false;
 						num = (Yield(2, new WaitForSeconds(_0024self__00241044.idleTime)) ? 1 : 0);
 						goto IL_00d1;
@@ -155,7 +155,7 @@ public class WayAI2withWeapon : MonoBehaviour
 				}
 				else
 				{
-					_0024self__00241044.anim.GetComponent<Animation>().CrossFade(_0024self__00241044.walkAnim);
+					_0024self__00241044.anim.GetComponent<Animation>().CrossFadeSafe(_0024self__00241044.walkAnim);
 					_0024self__00241044.sc.playIn = true;
 					_0024self__00241044.onOff = false;
 					YieldDefault(1);
@@ -348,6 +348,11 @@ public class WayAI2withWeapon : MonoBehaviour
 			attackIdleAnim = idleAnim;
 		}
 		myTransform.position = wayPoint.StartPosition();
+		if (wayPoint != null)
+		{
+			myTransform.position = wayPoint.StartPosition();
+		}
+
 	}
 
 	public virtual void Update()
@@ -368,27 +373,31 @@ public class WayAI2withWeapon : MonoBehaviour
 				chasing = false;
 				turnOn = false;
 			}
-			if (!(magnitude <= (float)dontComeCloserRange))
+						if (!(magnitude <= (float)dontComeCloserRange))
 			{
 				moveSpeed = runSpeed;
-				anim.GetComponent<Animation>().CrossFade(walkAnim);
-				sc.playIn = true;
+				if (anim != null) anim.GetComponent<Animation>().CrossFadeSafe(walkAnim);
+				if (sc != null) sc.playIn = true;
 			}
 			else
 			{
 				moveSpeed = 0f;
-				anim.GetComponent<Animation>()[attackIdleAnim].speed = idleSpeed;
-				anim.GetComponent<Animation>().CrossFade(attackIdleAnim);
-				sc.playIn = false;
+				Animation aIdle = anim != null ? anim.GetComponent<Animation>() : null;
+				if (aIdle != null && aIdle[attackIdleAnim] != null)
+					aIdle[attackIdleAnim].speed = idleSpeed;
+				if (aIdle != null) aIdle.CrossFadeSafe(attackIdleAnim);
+				if (sc != null) sc.playIn = false;
 			}
 			myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;
 			myTransform.rotation = Quaternion.Slerp(myTransform.rotation, Quaternion.LookRotation(target.position - myTransform.position), (float)rotationSpeed * Time.deltaTime);
 			myTransform.eulerAngles = new Vector3(0f, myTransform.eulerAngles.y, 0f);
 			if (!(magnitude >= (float)attackRange))
 			{
-				sc.playIn = false;
-				anim.GetComponent<Animation>()[attackAnim].speed = attackSpeed;
-				anim.GetComponent<Animation>().CrossFade(attackAnim);
+				if (sc != null) sc.playIn = false;
+				Animation aAtk = anim != null ? anim.GetComponent<Animation>() : null;
+				if (aAtk != null && aAtk[attackAnim] != null)
+					aAtk[attackAnim].speed = attackSpeed;
+				if (aAtk != null) aAtk.CrossFadeSafe(attackAnim);
 				if (!launcher)
 				{
 					StartCoroutine(damageCall());
@@ -414,11 +423,16 @@ public class WayAI2withWeapon : MonoBehaviour
 			if (!onOff)
 			{
 				moveSpeed = walkSpeed;
-				anim.GetComponent<Animation>().CrossFade(walkAnim);
+				anim.GetComponent<Animation>().CrossFadeSafe(walkAnim);
 				sc.playIn = true;
 				myTransform.position += myTransform.forward * moveSpeed * Time.deltaTime;
-				myTransform.rotation = Quaternion.Slerp(myTransform.rotation, Quaternion.LookRotation(wayPoint.GetDirection(myTransform)), (float)rotationSpeed * Time.deltaTime);
-				myTransform.eulerAngles = new Vector3(0f, myTransform.eulerAngles.y, 0f);
+				Vector3 dir = wayPoint != null ? wayPoint.GetDirection(myTransform) : myTransform.forward;
+				if (dir.sqrMagnitude > 0.001f)
+				{
+					myTransform.rotation = Quaternion.Slerp(myTransform.rotation, Quaternion.LookRotation(dir), (float)rotationSpeed * Time.deltaTime);
+					myTransform.eulerAngles = new Vector3(0f, myTransform.eulerAngles.y, 0f);
+				}
+
 			}
 		}
 	}
@@ -480,6 +494,16 @@ public class WayAI2withWeapon : MonoBehaviour
 	{
 		return new _0024exclamation_00241046(this).GetEnumerator();
 	}
+
+		private void SafeCrossFade(string clipName, float speed = -1f)
+	{
+		if (anim == null || string.IsNullOrEmpty(clipName)) return;
+		Animation a = anim.GetComponent<Animation>();
+		if (a == null || a[clipName] == null) return;
+		if (speed > 0f) a[clipName].speed = speed;
+		a.CrossFadeSafe(clipName);
+	}
+
 
 	public virtual void Main()
 	{

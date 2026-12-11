@@ -123,19 +123,28 @@ public class VehicleScript : MonoBehaviour
 		waitTime = 1f;
 	}
 
-	public virtual void Awake()
+		public virtual void Awake()
 	{
-		radar = (RadarTargetShift)GameObject.Find("RadarController").GetComponent("RadarTargetShift");
+		GameObject rc = GameObject.Find("RadarController");
+		if (rc != null) radar = (RadarTargetShift)rc.GetComponent("RadarTargetShift");
 		bottom = GameObject.Find("limitdeadlineForPlayerAndEnemy");
-		btn1 = (UIButton)GameObject.Find("EZrunBtn").GetComponent("UIButton");
-		btn2 = (UIButton)GameObject.Find("EZButton3").GetComponent("UIButton");
-		btn3 = (UIButton)GameObject.Find("EZButton4").GetComponent("UIButton");
-		btn4 = (UIButton)GameObject.Find("EZButton6").GetComponent("UIButton");
-		btn5 = (UIStateToggleBtn)GameObject.Find("EZButton1").GetComponent("UIStateToggleBtn");
-		btn6 = (UIButton)GameObject.Find("EZButton8").GetComponent("UIButton");
-		btn7 = (UIButton)GameObject.Find("EZButton9").GetComponent("UIButton");
+		btn1 = FindEZBtn("EZrunBtn");
+		btn2 = FindEZBtn("EZButton3");
+		btn3 = FindEZBtn("EZButton4");
+		btn4 = FindEZBtn("EZButton6");
+		GameObject b5 = GameObject.Find("EZButton1");
+		if (b5 != null) btn5 = (UIStateToggleBtn)b5.GetComponent("UIStateToggleBtn");
+		btn6 = FindEZBtn("EZButton8");
+		btn7 = FindEZBtn("EZButton9");
 		myTransform = base.transform;
 	}
+
+	private static UIButton FindEZBtn(string n)
+	{
+		GameObject g = GameObject.Find(n);
+		return g != null ? (UIButton)g.GetComponent("UIButton") : null;
+	}
+
 
 	public virtual void Start()
 	{
@@ -147,31 +156,24 @@ public class VehicleScript : MonoBehaviour
 		((AudioListener)vehicleCam.GetComponent(typeof(AudioListener))).enabled = false;
 	}
 
-	public virtual void Update()
+		public virtual void Update()
 	{
-		if (!(myTransform.position.y >= bottom.transform.position.y) && opened)
+		if (bottom != null && !(myTransform.position.y >= bottom.transform.position.y) && opened)
 		{
-			object obj = Player;
-			if (!(obj is GameObject))
-			{
-				obj = RuntimeServices.Coerce(obj, typeof(GameObject));
-			}
-			GetOut((GameObject)obj);
+			GetOut((GameObject)Player);
 		}
 		EZButtoncs eZButtoncs = null;
-		eZButtoncs = (EZButtoncs)GameObject.Find("EZButtonController").GetComponent("EZButtoncs");
-		if (eZButtoncs.btpress5 && opened && !temp)
+		GameObject ezCtrl = GameObject.Find("EZButtonController");
+		if (ezCtrl != null) eZButtoncs = (EZButtoncs)ezCtrl.GetComponent("EZButtoncs");
+		bool exitPressed = (eZButtoncs != null && eZButtoncs.btpress5) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F);
+		if (exitPressed && opened && !temp)
 		{
-			object obj2 = Player;
-			if (!(obj2 is GameObject))
-			{
-				obj2 = RuntimeServices.Coerce(obj2, typeof(GameObject));
-			}
-			GetOut((GameObject)obj2);
+			GetOut((GameObject)Player);
 			opened = false;
 			temp = false;
 		}
 	}
+
 
 	public virtual IEnumerator Action()
 	{
@@ -180,25 +182,20 @@ public class VehicleScript : MonoBehaviour
 
 	public virtual void GetIn(GameObject Player)
 	{
-		btn1.Hide(true);
-		btn2.Hide(true);
-		btn3.Hide(true);
-		btn4.Hide(true);
-		btn5.Hide(true);
-		btn6.Hide(false);
-		btn7.Hide(false);
-		if (number == 1)
+				if (btn1 != null) btn1.Hide(true);
+		if (btn2 != null) btn2.Hide(true);
+		if (btn3 != null) btn3.Hide(true);
+		if (btn4 != null) btn4.Hide(true);
+		if (btn5 != null) btn5.Hide(true);
+		if (btn6 != null) btn6.Hide(false);
+		if (btn7 != null) btn7.Hide(false);
+		if (radar != null)
 		{
-			radar.ct = true;
+			if (number == 1) radar.ct = true;
+			if (number == 2) radar.ct2 = true;
+			if (number == 3) radar.ct3 = true;
 		}
-		if (number == 2)
-		{
-			radar.ct2 = true;
-		}
-		if (number == 3)
-		{
-			radar.ct3 = true;
-		}
+
 		VehicleCamera vehicleCamera = (VehicleCamera)vehicleCam.transform.GetComponent("VehicleCamera");
 		vehicleCamera.target = vehicleCameraTarget;
 		Component[] componentsInChildren = Player.GetComponentsInChildren(typeof(MonoBehaviour));
@@ -231,26 +228,20 @@ public class VehicleScript : MonoBehaviour
 		((AudioListener)vehicleCam.GetComponent(typeof(AudioListener))).enabled = true;
 	}
 
-	public virtual void GetOut(GameObject Player)
+		public virtual void GetOut(GameObject Player)
 	{
-		btn1.Hide(false);
-		btn2.Hide(false);
-		btn3.Hide(false);
-		btn4.Hide(false);
-		btn5.Hide(false);
-		btn6.Hide(true);
-		btn7.Hide(true);
-		if (number == 1)
+		if (btn1 != null) btn1.Hide(false);
+		if (btn2 != null) btn2.Hide(false);
+		if (btn3 != null) btn3.Hide(false);
+		if (btn4 != null) btn4.Hide(false);
+		if (btn5 != null) btn5.Hide(false);
+		if (btn6 != null) btn6.Hide(true);
+		if (btn7 != null) btn7.Hide(true);
+		if (radar != null)
 		{
-			radar.ct = false;
-		}
-		if (number == 2)
-		{
-			radar.ct2 = false;
-		}
-		if (number == 3)
-		{
-			radar.ct3 = false;
+			if (number == 1) radar.ct = false;
+			if (number == 2) radar.ct2 = false;
+			if (number == 3) radar.ct3 = false;
 		}
 		Component[] componentsInChildren = Player.GetComponentsInChildren(typeof(MonoBehaviour));
 		int i = 0;

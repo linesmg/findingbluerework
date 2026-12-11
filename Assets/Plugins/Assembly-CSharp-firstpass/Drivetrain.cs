@@ -52,10 +52,13 @@ public class Drivetrain : MonoBehaviour
 		return x * x;
 	}
 
-	private void Start()
+		private void Start()
 	{
-		ttp = GameObject.Find("EZButtonController").GetComponent<EZButtoncs>();
+		GameObject ezObj = GameObject.Find("EZButtonController");
+		if (ezObj != null) ttp = ezObj.GetComponent<EZButtoncs>();
 	}
+
+
 
 	private float CalcEngineTorque()
 	{
@@ -134,7 +137,7 @@ public class Drivetrain : MonoBehaviour
 		}
 		if (automatic)
 		{
-			if (rpm >= maxRPM * (0.5f + 0.5f * throttleInput) && ttp.btactive88)
+			if (rpm >= maxRPM * (0.5f + 0.5f * throttleInput) && (ttp == null || ttp.btactive88))
 			{
 				ShiftUp();
 			}
