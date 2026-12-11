@@ -20,7 +20,7 @@ public struct ShopItemData
 
 public class ShopUI : MonoBehaviour
 {
-    private const string SaveUrl = "file.es?encrypt=true&password=enMoney";
+        private const string SaveUrl = "file.es?tag=gold&encrypt=true&password=enMoney";
 
     [Header("Баланс")]
     public TMP_Text goldBalanceText;
@@ -123,19 +123,24 @@ public class ShopUI : MonoBehaviour
         RefreshShop();
     }
 
-    private void Update()
+        private void Update()
     {
         if (shopPanel != null && shopPanel.activeInHierarchy)
         {
-            int newGold = ES2.Exists(SaveUrl) ? ES2.Load<int>(SaveUrl) : 0;
-            if (newGold != currentGold)
+            try
             {
-                currentGold = newGold;
-                UpdateGoldUI();
-                RefreshShop();
+                int newGold = ES2.Exists(SaveUrl) ? ES2.Load<int>(SaveUrl) : currentGold;
+                if (newGold != currentGold)
+                {
+                    currentGold = newGold;
+                    UpdateGoldUI();
+                    RefreshShop();
+                }
             }
+            catch { }
         }
     }
+
 
     [ContextMenu("Fill Default 25 Items")]
     private void FillDefaultCatalog()

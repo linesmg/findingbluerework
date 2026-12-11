@@ -172,6 +172,16 @@ private void EnsureValidSkybox()
 
 private void Start()
 {
+
+    CanvasScaler scaler = GetComponent<CanvasScaler>();
+    if (scaler != null && !Application.isMobilePlatform)
+    {
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 1f;
+    }
+
+
     EnsureValidSkybox();
     Camera[] allCams = FindObjectsOfType<Camera>(true);
     foreach (Camera cam in allCams)

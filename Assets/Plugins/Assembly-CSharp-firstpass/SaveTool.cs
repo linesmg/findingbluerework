@@ -184,18 +184,13 @@ public class SaveTool : MonoBehaviour
 		}
 	}
 
-	private static int SafeGetInt(string key, int defaultValue)
+		private static int SafeGetInt(string key, int defaultValue)
 	{
-		if (!HasES2Save())
-		{
-			return defaultValue;
-		}
 		try
 		{
-			if (!ES2.Exists(key))
-			{
+			string fullPath = "file.es?tag=" + key + "&encrypt=true&password=enMoney";
+			if (!ES2.Exists(fullPath))
 				return defaultValue;
-			}
 			return PreviewLabs.PlayerPrefs.GetInt(key, defaultValue);
 		}
 		catch
@@ -203,6 +198,7 @@ public class SaveTool : MonoBehaviour
 			return defaultValue;
 		}
 	}
+
 
 	public void loadE()
 	{

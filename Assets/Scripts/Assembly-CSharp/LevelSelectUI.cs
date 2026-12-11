@@ -97,7 +97,11 @@ public class LevelSelectUI : MonoBehaviour
             if (label != null) label.text = "Stage " + stageNum;
 
             stageButtons[i].onClick.AddListener(() => LoadStage(stageNum));
+                        if (stageButtons[i].GetComponent<UIButtonJuicyAnimator>() == null)
+                stageButtons[i].gameObject.AddComponent<UIButtonJuicyAnimator>();
+
         }
+        
 
         if (stagesBackButton != null)
         {
@@ -111,7 +115,23 @@ public class LevelSelectUI : MonoBehaviour
         RefreshLevelLocks();
     }
 
-    public void RefreshLevelLocks()
+        private int GetStageStars(int lvl, int stg)
+    {
+        int s1 = PlayerPrefs.GetInt($"Level_{lvl - 1}Stage{stg - 1}Stars", 0);
+        int s2 = PlayerPrefs.GetInt($"Level_{lvl}_Stage_{stg}_Stars", 0);
+        return Mathf.Clamp(Mathf.Max(s1, s2), 0, 3);
+    }
+
+    private int GetTotalEarnedStars()
+    {
+        int total = 0;
+        for (int l = 1; l <= 11; l++)
+            for (int s = 1; s <= 6; s++)
+                total += GetStageStars(l, s);
+        return total;
+    }
+
+        public void RefreshLevelLocks()
     {
         int maxUnlockedLevel = PlayerPrefs.GetInt("MaxUnlockedLevel", 1);
 
@@ -119,6 +139,11 @@ public class LevelSelectUI : MonoBehaviour
         {
             int levelNum = i + 1;
             bool isLocked = levelNum > maxUnlockedLevel;
+
+            TMP_Text label = levelButtons[i].GetComponentInChildren<TMP_Text>();
+            if (label != null)
+                label.text = "Level " + levelNum;
+
             SetButtonLocked(levelButtons[i], isLocked);
         }
     }
@@ -137,12 +162,22 @@ public class LevelSelectUI : MonoBehaviour
         for (int i = 0; i < stageButtons.Length; i++)
         {
             int stageNum = i + 1;
-            bool isLocked = stageNum > unlockedStage;
+            int stars = GetStageStars(levelNum, stageNum);
+            bool isLocked = (stageNum > unlockedStage) && (stars == 0);
+
+            TMP_Text label = stageButtons[i].GetComponentInChildren<TMP_Text>();
+            if (label != null)
+            {
+                string filled = new string('★', stars);
+                string empty  = new string('☆', 3 - stars);
+                label.text = $"Stage {stageNum}\n<size=75%><color=#FFD700>{filled}</color><color=#888888>{empty}</color></size>";
+            }
+
             SetButtonLocked(stageButtons[i], isLocked);
         }
     }
 
-    private void LoadStage(int stageNum)
+        private void LoadStage(int stageNum)
     {
         PlayerPrefs.SetInt("CurrentLevel", selectedLevel);
         PlayerPrefs.SetInt("CurrentStage", stageNum);
@@ -151,18 +186,20 @@ public class LevelSelectUI : MonoBehaviour
         SceneManager.LoadScene("s" + selectedLevel + stageNum);
     }
 
-    private void SetButtonLocked(Button btn, bool isLocked)
+
+     private void SetButtonLocked(Button btn, bool isLocked)
     {
         btn.interactable = !isLocked;
 
         CanvasGroup cg = btn.GetComponent<CanvasGroup>();
         if (cg == null) cg = btn.gameObject.AddComponent<CanvasGroup>();
-        cg.alpha = isLocked ? 0.45f : 1f;
+        cg.alpha = isLocked ? 0.5f : 1f;
 
         Transform lockIcon = btn.transform.Find("LockIcon");
         if (lockIcon != null)
             lockIcon.gameObject.SetActive(isLocked);
     }
+
 
     public static void CompleteCurrentStage()
     {
