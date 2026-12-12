@@ -1,244 +1,38 @@
-// ============================================================
-// MeleeScriptFire.cs
-// ============================================================
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using Boo.Lang;
 using UnityEngine;
 
-[Serializable]
 public class MeleeScriptFire : MonoBehaviour
 {
-    [Serializable]
-    internal sealed class _0024MeleeAttack_0024625 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal MeleeScriptFire _0024self__0024626;
-
-            public _0024(MeleeScriptFire self_)
-            {
-                _0024self__0024626 = self_;
-            }
-
-            public override bool MoveNext()
-            {
-                int num;
-                switch (_state)
-                {
-                    default:
-                        if (_0024self__0024626.inAttack)
-                        {
-                            goto case 1;
-                        }
-                        _0024self__0024626.inAttack = true;
-                        if (_0024self__0024626.axeHit != string.Empty && _0024self__0024626.weaponAnim != null)
-                        {
-                            Animation anim = _0024self__0024626.weaponAnim.GetComponent<Animation>();
-                            if (anim != null && anim[_0024self__0024626.axeHit] != null)
-                            {
-                                anim[_0024self__0024626.axeHit].speed = anim[_0024self__0024626.axeHit].clip.length / _0024self__0024626.hitSpeed;
-                                anim.Play(_0024self__0024626.axeHit);
-                            }
-                        }
-                        num = (Yield(2, new WaitForSeconds(0.1f)) ? 1 : 0);
-                        break;
-                    case 2:
-                        if (_0024self__0024626.stScript != null && _0024self__0024626.stScript.soundOn == 0)
-                        {
-                            AudioSource audio = _0024self__0024626.GetComponent<AudioSource>();
-                            if (audio != null && _0024self__0024626.soundAxeSlash != null)
-                            {
-                                audio.clip = _0024self__0024626.soundAxeSlash;
-                                audio.Play();
-                            }
-                        }
-                        num = (Yield(3, new WaitForSeconds(0.1f)) ? 1 : 0);
-                        break;
-                    case 3:
-                        _0024self__0024626.StartCoroutine(_0024self__0024626.MeleeAttackHit());
-                        _0024self__0024626.fireProjectile();
-                        YieldDefault(1);
-                        goto case 1;
-                    case 1:
-                        num = 0;
-                        break;
-                }
-                return (byte)num != 0;
-            }
-        }
-
-        internal MeleeScriptFire _0024self__0024627;
-
-        public _0024MeleeAttack_0024625(MeleeScriptFire self_)
-        {
-            _0024self__0024627 = self_;
-        }
-
-        public override IEnumerator<WaitForSeconds> GetEnumerator()
-        {
-            return new _0024(_0024self__0024627);
-        }
-    }
-
-    [Serializable]
-    internal sealed class _0024MeleeAttackHit_0024628 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal Vector3 _0024direction_0024629;
-            internal RaycastHit _0024hit_0024630;
-            internal Vector3 _0024contact_0024631;
-            internal Quaternion _0024rotation_0024632;
-            internal GameObject _0024default1_0024633;
-            internal GameObject _0024default2_0024634;
-            internal MeleeScriptFire _0024self__0024635;
-
-            public _0024(MeleeScriptFire self_)
-            {
-                _0024self__0024635 = self_;
-            }
-
-            public override bool MoveNext()
-            {
-                int state = _state;
-                int num;
-                if (state != 2)
-                {
-                    if (state != 1)
-                    {
-                        _0024direction_0024629 = _0024self__0024635.transform.TransformDirection(0f, 0f, 1f);
-                        _0024hit_0024630 = default(RaycastHit);
-                        if (Physics.Raycast(_0024self__0024635.transform.position, _0024direction_0024629, out _0024hit_0024630, 1000f, _0024self__0024635.layerMask.value))
-                        {
-                            _0024contact_0024631 = _0024hit_0024630.point;
-                            _0024rotation_0024632 = Quaternion.FromToRotation(Vector3.up, _0024hit_0024630.normal);
-                            if (!(_0024hit_0024630.distance >= _0024self__0024635.meleeAttackRange))
-                            {
-                                if ((bool)_0024hit_0024630.rigidbody)
-                                {
-                                    _0024hit_0024630.rigidbody.AddForceAtPosition(_0024self__0024635.force * _0024direction_0024629, _0024hit_0024630.point);
-                                }
-                                if (_0024hit_0024630.transform.tag == "Untagged" || _0024hit_0024630.transform.tag == "Concrete" || _0024hit_0024630.transform.tag == "Dirt" || _0024hit_0024630.transform.tag == "Metal" || _0024hit_0024630.transform.tag == "canBeUsed" || _0024hit_0024630.transform.tag == "Vehicle")
-                                {
-                                    if (_0024self__0024635.meleeHitUntagged != null)
-                                    {
-                                        _0024default1_0024633 = UnityEngine.Object.Instantiate(_0024self__0024635.meleeHitUntagged, _0024contact_0024631, _0024rotation_0024632);
-                                        _0024default1_0024633.transform.position = _0024hit_0024630.point;
-                                        _0024default1_0024633.transform.localPosition = _0024default1_0024633.transform.localPosition + 0.02f * _0024hit_0024630.normal;
-                                    }
-                                    if (_0024self__0024635.stScript != null && _0024self__0024635.stScript.soundOn == 0)
-                                    {
-                                        AudioSource audio = _0024self__0024635.GetComponent<AudioSource>();
-                                        if (audio != null && _0024self__0024635.meleeSlash != null)
-                                        {
-                                            audio.clip = _0024self__0024635.meleeSlash;
-                                            audio.Play();
-                                        }
-                                    }
-                                }
-                                if (_0024hit_0024630.transform.tag == "Wood")
-                                {
-                                    if (_0024self__0024635.meleeHitWood != null)
-                                    {
-                                        _0024default2_0024634 = UnityEngine.Object.Instantiate(_0024self__0024635.meleeHitWood, _0024contact_0024631, _0024rotation_0024632);
-                                        _0024default2_0024634.transform.position = _0024hit_0024630.point;
-                                        _0024default2_0024634.transform.localPosition = _0024default2_0024634.transform.localPosition + 0.02f * _0024hit_0024630.normal;
-                                    }
-                                    if (_0024self__0024635.stScript != null && _0024self__0024635.stScript.soundOn == 0)
-                                    {
-                                        AudioSource audio = _0024self__0024635.GetComponent<AudioSource>();
-                                        if (audio != null && _0024self__0024635.meleeSlash != null)
-                                        {
-                                            audio.clip = _0024self__0024635.meleeSlash;
-                                            audio.Play();
-                                        }
-                                    }
-                                }
-                                if (_0024hit_0024630.transform.tag == "Enemy" && _0024self__0024635.meleeHitEnemy != null)
-                                {
-                                    UnityEngine.Object.Instantiate(_0024self__0024635.meleeHitEnemy, _0024contact_0024631, _0024rotation_0024632);
-                                }
-                                _0024hit_0024630.collider.SendMessageUpwards("ApplyDamage", _0024self__0024635.meleeDamage, SendMessageOptions.DontRequireReceiver);
-                            }
-                        }
-                        num = (Yield(2, new WaitForSeconds(0.5f)) ? 1 : 0);
-                        goto IL_0402;
-                    }
-                }
-                else
-                {
-                    _0024self__0024635.inAttack = false;
-                    YieldDefault(1);
-                }
-                num = 0;
-                goto IL_0402;
-                IL_0402:
-                return (byte)num != 0;
-            }
-        }
-
-        internal MeleeScriptFire _0024self__0024636;
-
-        public _0024MeleeAttackHit_0024628(MeleeScriptFire self_)
-        {
-            _0024self__0024636 = self_;
-        }
-
-        public override IEnumerator<WaitForSeconds> GetEnumerator()
-        {
-            return new _0024(_0024self__0024636);
-        }
-    }
-
-    public float hitSpeed;
-    public float drawSpeed;
+    public float hitSpeed = 0.5f;
+    public float drawSpeed = 1f;
     public GameObject weaponAnim;
-    public string idleAnim;
-    public float meleeAttackRange;
-    public float meleeDamage;
+    public string idleAnim = "Idle";
+    public float meleeAttackRange = 3f;
+    public float meleeDamage = 300f;
     public AudioClip meleeSlash;
     public GameObject meleeHitUntagged;
     public GameObject meleeHitEnemy;
     public GameObject meleeHitWood;
     private bool inAttack;
-    public string axeHit;
-    public string DrawAnimation;
+    public string axeHit = "HitAnim";
+    public string DrawAnimation = "DrawAXE";
     public AudioClip soundDraw;
     public AudioClip soundAxeSlash;
     public Texture2D crosshair;
     public GUISkin mySkin;
-    public float force;
+    public float force = 400f;
     public bool selected;
     public LayerMask layerMask;
     public GameObject stObject;
     public GameObject launchPosition;
     public Rigidbody projectilePrefab;
-    public float projectSpeed;
+    public float projectSpeed = 30f;
     private SaveTool stScript;
-    public EZButtoncs mbt;
-
-    public MeleeScriptFire()
-    {
-        idleAnim = "Idle";
-        meleeAttackRange = 3f;
-        meleeDamage = 300f;
-        axeHit = "HitAnim";
-        DrawAnimation = "DrawAXE";
-        force = 400f;
-        projectSpeed = 30f;
-    }
 
     public virtual void Awake()
     {
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
-
-        GameObject mbtObj = GameObject.Find("EZButtonController");
-        if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
     }
 
     public virtual void Start()
@@ -259,47 +53,125 @@ public class MeleeScriptFire : MonoBehaviour
         inAttack = false;
     }
 
-            public virtual void Update()
+    public virtual void Update()
     {
-        if (Time.timeScale <= 0f) return;
-        if (selected)
-        {
-            bool fireDown = (MobileInputBridge.AllowMouseShoot && (Input.GetButtonDown("Fire1") || Input.GetMouseButtonDown(0))) || MobileInputBridge.FireDown;
-            bool fireHeld = (MobileInputBridge.AllowMouseShoot && (Input.GetButton("Fire1") || Input.GetMouseButton(0))) || MobileInputBridge.FireHeld;
+        if (Time.timeScale <= 0f || !selected) return;
 
-            if (fireDown || fireHeld)
-            {
-                StartCoroutine(MeleeAttack());
-            }
-            if (!inAttack && weaponAnim != null)
-            {
-                Animation anim = weaponAnim.GetComponent<Animation>();
-                if (anim != null) anim.CrossFade(idleAnim);
-            }
+        bool attackPressed = (MobileInputBridge.AllowMouseShoot && Input.GetMouseButtonDown(0))
+                             || MobileInputBridge.FireDown
+                             || MobileInputBridge.FireHeld;
+
+        if (attackPressed && !inAttack)
+        {
+            StartCoroutine(MeleeAttack());
+        }
+
+        if (!inAttack && weaponAnim != null)
+        {
+            Animation anim = weaponAnim.GetComponent<Animation>();
+            if (anim != null && anim[idleAnim] != null)
+                anim.CrossFade(idleAnim);
         }
     }
 
-
-
-    // Старый прицел отключён – используется единый белый прицел в CombatCanvas
-    public virtual void OnGUI()
-    {
-        // Прицел не рисуется
-    }
+    public virtual void OnGUI() { }
 
     public virtual IEnumerator MeleeAttack()
     {
-        return new _0024MeleeAttack_0024625(this).GetEnumerator();
+        if (inAttack) yield break;
+        inAttack = true;
+
+        if (!string.IsNullOrEmpty(axeHit) && weaponAnim != null)
+        {
+            Animation anim = weaponAnim.GetComponent<Animation>();
+            if (anim != null && anim[axeHit] != null)
+            {
+                anim[axeHit].speed = anim[axeHit].clip.length / Mathf.Max(0.05f, hitSpeed);
+                anim.Rewind(axeHit);
+                anim.Play(axeHit);
+            }
+        }
+
+        yield return new WaitForSeconds(0.1f);
+
+        if (stScript == null || stScript.soundOn == 0)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null && soundAxeSlash != null)
+            {
+                audio.clip = soundAxeSlash;
+                audio.Play();
+            }
+        }
+
+        yield return new WaitForSeconds(0.1f);
+
+        StartCoroutine(MeleeAttackHit());
+        fireProjectile();
     }
 
     public virtual IEnumerator MeleeAttackHit()
     {
-        return new _0024MeleeAttackHit_0024628(this).GetEnumerator();
+        Camera cam = GetMainCamera();
+        Vector3 rayPos = cam != null ? cam.transform.position : transform.position;
+        Vector3 direction = cam != null ? cam.transform.forward : transform.forward;
+        int meleeMask = layerMask.value | 1 | (1 << LayerMask.NameToLayer("TransparentFX"));
+        float reach = Mathf.Max(meleeAttackRange, 3.8f);
+
+        if (Physics.SphereCast(rayPos, 0.35f, direction, out RaycastHit hit, reach, meleeMask))
+        {
+            if (hit.transform.root != transform.root && hit.distance <= reach)
+            {
+                if (hit.rigidbody != null)
+                    hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
+
+                string tag = hit.transform.tag;
+                if (tag == "Wood")
+                {
+                    SpawnHitDecal(meleeHitWood, hit);
+                    PlaySlashSound();
+                }
+                else if (tag == "Enemy")
+                {
+                    if (meleeHitEnemy != null)
+                        Instantiate(meleeHitEnemy, hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal));
+                }
+                else if (tag == "Untagged" || tag == "Concrete" || tag == "Dirt" || tag == "Metal" || tag == "canBeUsed" || tag == "Vehicle")
+                {
+                    SpawnHitDecal(meleeHitUntagged, hit);
+                    PlaySlashSound();
+                }
+
+                hit.collider.SendMessageUpwards("ApplyDamage", meleeDamage, SendMessageOptions.DontRequireReceiver);
+            }
+        }
+
+        yield return new WaitForSeconds(0.5f);
+        inAttack = false;
+    }
+
+    private void SpawnHitDecal(GameObject prefab, RaycastHit hit)
+    {
+        if (prefab == null) return;
+        Instantiate(prefab, hit.point + 0.02f * hit.normal, Quaternion.FromToRotation(Vector3.up, hit.normal));
+    }
+
+    private void PlaySlashSound()
+    {
+        if (stScript == null || stScript.soundOn == 0)
+        {
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null && meleeSlash != null)
+            {
+                audio.clip = meleeSlash;
+                audio.Play();
+            }
+        }
     }
 
     public virtual void DrawWeapon()
     {
-        if (stScript != null && stScript.soundOn == 0)
+        if (stScript == null || stScript.soundOn == 0)
         {
             AudioSource audio = GetComponent<AudioSource>();
             if (audio != null && soundDraw != null)
@@ -314,6 +186,7 @@ public class MeleeScriptFire : MonoBehaviour
             if (anim != null && anim[DrawAnimation] != null)
             {
                 anim[DrawAnimation].speed = drawSpeed;
+                anim.Rewind(DrawAnimation);
                 anim.Play(DrawAnimation);
             }
         }
@@ -322,28 +195,15 @@ public class MeleeScriptFire : MonoBehaviour
 
     public virtual void Deselect()
     {
-        if (inAttack)
-        {
-            inAttack = false;
-        }
+        StopAllCoroutines();
+        inAttack = false;
         selected = false;
     }
 
-        public virtual void fireProjectile()
+    public virtual void fireProjectile()
     {
         if (projectilePrefab == null) return;
-        Camera cam = Camera.main;
-        if (cam == null)
-        {
-            foreach (Camera c in FindObjectsOfType<Camera>())
-            {
-                if (c != null && c.gameObject.activeInHierarchy && !c.name.Contains("Weapon") && !c.name.Contains("UI"))
-                {
-                    cam = c;
-                    break;
-                }
-            }
-        }
+        Camera cam = GetMainCamera();
 
         Vector3 spawnPos = cam != null
             ? (cam.transform.position + cam.transform.forward * 0.85f - cam.transform.up * 0.1f)
@@ -359,20 +219,24 @@ public class MeleeScriptFire : MonoBehaviour
             }
         }
 
-        Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(dir));
-        rigidbody.velocity = dir * projectSpeed;
+        Rigidbody rb = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(dir));
+        rb.velocity = dir * projectSpeed;
 
-        GameObject playerObj = GameObject.Find("Player");
-        if (playerObj != null)
-        {
-            Collider col1 = rigidbody.GetComponent<Collider>();
-            Collider col2 = playerObj.transform.root.GetComponent<Collider>();
-            if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
-        }
+        Collider col1 = rb.GetComponent<Collider>();
+        Collider col2 = transform.root.GetComponent<Collider>();
+        if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
     }
 
-
-    public virtual void Main()
+    private Camera GetMainCamera()
     {
+        if (Camera.main != null && Camera.main.gameObject.activeInHierarchy) return Camera.main;
+        foreach (Camera c in FindObjectsOfType<Camera>())
+        {
+            if (c != null && c.gameObject.activeInHierarchy && !c.name.Contains("Weapon") && !c.name.Contains("UI"))
+                return c;
+        }
+        return null;
     }
+
+    public virtual void Main() { }
 }

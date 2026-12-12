@@ -29,7 +29,6 @@ public class GrenadeScript : MonoBehaviour
     public SpriteText txt;
     private SaveTool stScript;
     public itemStatus item;
-    public EZButtoncs mbt;
 
     public bool NoLimits => PreviewLabs.PlayerPrefs.GetInt("w4") == 1;
 
@@ -40,9 +39,6 @@ public class GrenadeScript : MonoBehaviour
 
         GameObject itemObj = GameObject.Find("02ItemStatus");
         if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
-
-        GameObject mbtObj = GameObject.Find("EZButtonController");
-        if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
     }
 
     public virtual void OnEnable()
@@ -74,7 +70,10 @@ public class GrenadeScript : MonoBehaviour
         if (!selected || Time.timeScale <= 0f) return;
 
         bool hasAmmo = NoLimits || (item != null && item.a6 > 0);
-        if (Input.GetMouseButtonDown(0) && !throwingGrenade && hasAmmo)
+        bool throwPressed = (MobileInputBridge.AllowMouseShoot && Input.GetMouseButtonDown(0))
+                            || MobileInputBridge.FireDown;
+
+        if (throwPressed && !throwingGrenade && hasAmmo)
         {
             StartCoroutine(ThrowGrenade(5f));
         }

@@ -23,16 +23,12 @@ public class MeleeScript : MonoBehaviour
     public float force = 400f;
     public bool selected;
     public LayerMask layerMask;
-    public EZButtoncs mbt;
     public SaveTool stScript;
 
     public virtual void Awake()
     {
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
-
-        GameObject mbtObj = GameObject.Find("EZButtonController");
-        if (mbtObj != null) mbt = mbtObj.GetComponent<EZButtoncs>();
     }
 
     public virtual void Start()
@@ -57,7 +53,11 @@ public class MeleeScript : MonoBehaviour
     {
         if (Time.timeScale <= 0f || !selected) return;
 
-        if (Input.GetMouseButtonDown(0))
+        bool attackPressed = (MobileInputBridge.AllowMouseShoot && Input.GetMouseButtonDown(0))
+                             || MobileInputBridge.FireDown
+                             || MobileInputBridge.FireHeld;
+
+        if (attackPressed && !inAttack)
         {
             StartCoroutine(MeleeAttack());
         }
@@ -150,7 +150,7 @@ public class MeleeScript : MonoBehaviour
     private void SpawnHitDecal(GameObject prefab, RaycastHit hit)
     {
         if (prefab == null) return;
-        GameObject obj = Instantiate(prefab, hit.point + 0.02f * hit.normal, Quaternion.FromToRotation(Vector3.up, hit.normal));
+        Instantiate(prefab, hit.point + 0.02f * hit.normal, Quaternion.FromToRotation(Vector3.up, hit.normal));
     }
 
     private void PlaySlashSound()

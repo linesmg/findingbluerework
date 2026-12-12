@@ -70,26 +70,37 @@ public class MobileControlsUI : MonoBehaviour
         knobImg.color = new Color(1f, 1f, 1f, 0.55f);
         knobImg.raycastTarget = false;
 
+        // FIRE
         fireBtnRect = CreateActionButton("Btn_Fire", "FIRE", new Vector2(-210f, 210f), new Vector2(165f, 165f), new Color(0.95f, 0.28f, 0.28f, 0.48f), null, null, out _);
+
+        // JUMP
         CreateActionButton("Btn_Jump", "JUMP", new Vector2(-410f, 155f), new Vector2(115f, 115f), new Color(1f, 1f, 1f, 0.24f),
             () => { MobileInputBridge.JumpDown = true; MobileInputBridge.JumpHeld = true; },
             () => { MobileInputBridge.JumpHeld = false; }, out _);
 
-        CreateActionButton("Btn_Aim", "AIM", new Vector2(-380f, 300f), new Vector2(105f, 105f), new Color(0.22f, 0.62f, 1f, 0.32f),
+        // CROUCH (Перенесена выше и левее)
+        CreateActionButton("Btn_Crouch", "CROUCH", new Vector2(-480f, 280f), new Vector2(100f, 100f), new Color(0.5f, 0.5f, 1f, 0.24f),
+            () => { MobileInputBridge.CrouchHeld = true; MobileInputBridge.CrouchToggled = !MobileInputBridge.CrouchToggled; },
+            () => { MobileInputBridge.CrouchHeld = false; }, out _);
+
+        // AIM
+        CreateActionButton("Btn_Aim", "AIM", new Vector2(-380f, 320f), new Vector2(105f, 105f), new Color(0.22f, 0.62f, 1f, 0.32f),
             () =>
             {
                 MobileInputBridge.ZoomDown = true;
                 MobileInputBridge.ZoomToggled = !MobileInputBridge.ZoomToggled;
+                Debug.Log("AIM pressed! Toggled: " + MobileInputBridge.ZoomToggled);
             }, null, out aimBtnImage);
 
-                CreateActionButton("Btn_Use", "USE", new Vector2(-210f, 405f), new Vector2(95f, 95f), new Color(0.25f, 0.85f, 0.45f, 0.35f),
+        // USE
+        CreateActionButton("Btn_Use", "USE", new Vector2(-210f, 405f), new Vector2(95f, 95f), new Color(0.25f, 0.85f, 0.45f, 0.35f),
             () =>
             {
                 MobileInputBridge.InteractDown = true;
                 TriggerMobileInteract();
             }, null, out _);
 
-
+        // ПЕРЕКЛЮЧЕНИЕ ОРУЖИЯ
         CreateActionButton("Btn_PrevWep", "<", new Vector2(-230f, -150f), new Vector2(85f, 75f), new Color(1f, 1f, 1f, 0.22f),
             () => { MobileInputBridge.SwitchPrevDown = true; }, null, out _, true);
 
@@ -189,7 +200,6 @@ public class MobileControlsUI : MonoBehaviour
         }
         else if (MobileInputBridge.IsMobileUIActive)
         {
-            // Тест на ПК с включённым Mobile UI (мышью как одним пальцем)
             if (Input.GetMouseButtonDown(0))
                 ProcessPointer(99, TouchPhase.Began, Input.mousePosition, halfScreen);
             else if (Input.GetMouseButton(0))
@@ -250,66 +260,66 @@ public class MobileControlsUI : MonoBehaviour
             else if (id == lookFingerId)
             {
                 Vector2 d = pos - lastLookPos;
-lastLookPos = pos;
-MobileInputBridge.LookDeltaX += d.x * 0.22f;
-MobileInputBridge.LookDeltaY += d.y * 0.22f;
-}
-else if (id == fireFingerId)
-{
-Vector2 d = pos - lastFirePos;
-lastFirePos = pos;
-MobileInputBridge.LookDeltaX += d.x * 0.20f;
-MobileInputBridge.LookDeltaY += d.y * 0.20f;
-MobileInputBridge.FireHeld = true;
-}
-}
-else if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
-{
-blockedFingers.Remove(id);
-if (id == moveFingerId)
-{
-moveFingerId = -1;
-MobileInputBridge.MoveX = 0f;
-MobileInputBridge.MoveY = 0f;
-MobileInputBridge.IsRunning = false;
-if (stickKnob != null) stickKnob.anchoredPosition = Vector2.zero;
-if (stickBg != null) stickBg.anchoredPosition = new Vector2(220f, 220f);
-}
-else if (id == lookFingerId)
-{
-lookFingerId = -1;
-}
-else if (id == fireFingerId)
-{
-fireFingerId = -1;
-MobileInputBridge.FireHeld = false;
-if (fireBtnRect != null) fireBtnRect.localScale = Vector3.one;
-}
-}
-}
-private void LateUpdate()
-{
-MobileInputBridge.ResetFrameTriggers();
-}
-private static Sprite GetCircleSprite()
-{
-if (circleSprite != null) return circleSprite;
-int size = 128;
-Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-float r = size * 0.5f;
-for (int y = 0; y < size; y++)
-{
-for (int x = 0; x < size; x++)
-{
-float d = Vector2.Distance(new Vector2(x, y), new Vector2(r, r));
-float a = Mathf.Clamp01((r - d) * 0.5f);
-tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-}
-}
-tex.Apply();
-circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-return circleSprite;
-}
+                lastLookPos = pos;
+                MobileInputBridge.LookDeltaX += d.x * 0.22f;
+                MobileInputBridge.LookDeltaY += d.y * 0.22f;
+            }
+            else if (id == fireFingerId)
+            {
+                // Камера при стрельбе больше не крутится (убран LookDelta)
+                MobileInputBridge.FireHeld = true;
+            }
+        }
+        else if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
+        {
+            blockedFingers.Remove(id);
+            if (id == moveFingerId)
+            {
+                moveFingerId = -1;
+                MobileInputBridge.MoveX = 0f;
+                MobileInputBridge.MoveY = 0f;
+                MobileInputBridge.IsRunning = false;
+                if (stickKnob != null) stickKnob.anchoredPosition = Vector2.zero;
+                if (stickBg != null) stickBg.anchoredPosition = new Vector2(220f, 220f);
+            }
+            else if (id == lookFingerId)
+            {
+                lookFingerId = -1;
+            }
+            else if (id == fireFingerId)
+            {
+                fireFingerId = -1;
+                MobileInputBridge.FireHeld = false;
+                if (fireBtnRect != null) fireBtnRect.localScale = Vector3.one;
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // Возвращаем сброс флагов нажатий (без сброса камеры)
+        MobileInputBridge.ResetFrameTriggers();
+    }
+
+    private static Sprite GetCircleSprite()
+    {
+        if (circleSprite != null) return circleSprite;
+        int size = 128;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        float r = size * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(r, r));
+                float a = Mathf.Clamp01((r - d) * 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.Apply();
+        circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        return circleSprite;
+    }
 
     private void TriggerMobileInteract()
     {
@@ -336,6 +346,4 @@ return circleSprite;
             }
         }
     }
-
-
 }

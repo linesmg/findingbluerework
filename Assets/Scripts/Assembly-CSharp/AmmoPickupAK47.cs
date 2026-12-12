@@ -16,15 +16,25 @@ public class AmmoPickupAK47 : MonoBehaviour
 	}
 
 	public virtual void OnTriggerEnter(Collider other)
-	{
-		if (other.CompareTag("Player"))
-		{
-			WeaponScriptNEW weaponScriptNEW = (WeaponScriptNEW)bbb.weaponsInUse[id].gameObject.transform.GetComponent("WeaponScriptNEW");
-			weaponScriptNEW.bulletsLeft += 12;
-			AudioSource.PlayClipAtPoint(sound, base.transform.position);
-			UnityEngine.Object.Destroy(base.gameObject);
-		}
-	}
+{
+    if (other.CompareTag("Player"))
+    {
+        // Ищем менеджер предметов
+        itemStatus item = FindObjectOfType<itemStatus>();
+        if (item != null)
+        {
+            // Добавляем 12 патронов в запас автомата (a2)
+            item.a2 += 12;
+
+            // Воспроизводим звук подбора
+            if (sound != null)
+                AudioSource.PlayClipAtPoint(sound, base.transform.position);
+
+            // Уничтожаем объект патронов
+            UnityEngine.Object.Destroy(base.gameObject);
+        }
+    }
+}
 
 	public virtual void Main()
 	{

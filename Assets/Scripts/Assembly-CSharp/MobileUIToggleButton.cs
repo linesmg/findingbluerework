@@ -14,6 +14,9 @@ public class MobileUIToggleButton : MonoBehaviour
         label = GetComponentInChildren<TMP_Text>(true);
         btn.onClick.RemoveAllListeners();
         btn.onClick.AddListener(Toggle);
+        
+        // Ставим кнопку последней в иерархии, чтобы она всегда была поверх
+        transform.SetAsLastSibling(); 
     }
 
     private void OnEnable()
@@ -24,7 +27,7 @@ public class MobileUIToggleButton : MonoBehaviour
     private void Toggle()
     {
         bool next = !MobileInputBridge.IsMobileUIActive;
-        MobileInputBridge.IsMobileUIActive = next;
+        MobileInputBridge.IsMobileUIActive = next; // Вызовет событие OnMobileUIChanged
         RefreshLabel();
     }
 

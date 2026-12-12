@@ -26,55 +26,21 @@ public class itemStatus : MonoBehaviour
     public int weapon8;
     public int weapon9;
 
-    public UIButton btn1;
-    public UIButton btn2;
-    public UIButton btn3;
-
-    private void Awake()
-    {
-        // Безопасный поиск кнопок EZGUI
-        GameObject obj1 = GameObject.Find("EZblueKey");
-        if (obj1 != null) btn1 = obj1.GetComponent<UIButton>();
-
-        GameObject obj2 = GameObject.Find("EZredKey");
-        if (obj2 != null) btn2 = obj2.GetComponent<UIButton>();
-
-        GameObject obj3 = GameObject.Find("EZgreenKey");
-        if (obj3 != null) btn3 = obj3.GetComponent<UIButton>();
-    }
-
-    private void Start()
-    {
-    }
+    // Обычные UI-объекты иконок ключей в Canvas вместо EZ GUI UIButton
+    public GameObject blueKeyIcon;
+    public GameObject redKeyIcon;
+    public GameObject greenKeyIcon;
 
     private void Update()
     {
-        if (blueKey == 0)
-        {
-            if (btn1 != null) btn1.Hide(true);
-        }
-        else if (blueKey != 0)
-        {
-            if (btn1 != null) btn1.Hide(false);
-        }
+        if (blueKeyIcon != null && blueKeyIcon.activeSelf != (blueKey != 0))
+            blueKeyIcon.SetActive(blueKey != 0);
 
-        if (redKey == 0)
-        {
-            if (btn2 != null) btn2.Hide(true);
-        }
-        else if (redKey != 0)
-        {
-            if (btn2 != null) btn2.Hide(false);
-        }
+        if (redKeyIcon != null && redKeyIcon.activeSelf != (redKey != 0))
+            redKeyIcon.SetActive(redKey != 0);
 
-        if (greenKey == 0)
-        {
-            if (btn3 != null) btn3.Hide(true);
-        }
-        else if (greenKey != 0)
-        {
-            if (btn3 != null) btn3.Hide(false);
-        }
+        if (greenKeyIcon != null && greenKeyIcon.activeSelf != (greenKey != 0))
+            greenKeyIcon.SetActive(greenKey != 0);
     }
 
     public void loadeqmt()

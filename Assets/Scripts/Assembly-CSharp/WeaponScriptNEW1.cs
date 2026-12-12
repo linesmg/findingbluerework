@@ -57,7 +57,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private Vector3 curVect;
 
     public float aimSpeed = 0.25f;
-    public float zoomSpeed = 0.5f;
+    public float zoomSpeed = 8f;
     public int FOV = 40;
     public int targetFov = 40;
     public int bulletsLeft;
@@ -204,7 +204,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         return null;
     }
 
-            private Transform GetMuzzleTransform()
+    private Transform GetMuzzleTransform()
     {
         Transform scar = transform.Find("Scar");
         if (scar != null)
@@ -222,8 +222,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
         }
         return null;
     }
-
-
 
     private Animation GetAnim() { if (weaponAnimation == null && weaponAnim != null) weaponAnimation = weaponAnim.GetComponent<Animation>(); return weaponAnimation; }
     private void PlayAnim(string clipName, bool rewind) { Animation a = GetAnim(); if (a == null || string.IsNullOrEmpty(clipName) || a[clipName] == null) return; if (rewind) a.Rewind(clipName); a.Play(clipName); }
@@ -279,7 +277,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (item == null) AmmoInMag = bulletsPerMag;
     }
 
-        public virtual void Update()
+    public virtual void Update()
     {
         if (txt != null && txt.gameObject != null && txt.gameObject.activeInHierarchy)
         {
@@ -310,7 +308,34 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (!fireHeld && burstHeat > 0f)
             burstHeat = Mathf.MoveTowards(burstHeat, 0f, 1.8f * Time.deltaTime);
 
-        bool wantAim = ((allowMouse && Input.GetMouseButton(1)) || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw && Time.timeScale > 0f;
+        // --- ИСПРАВЛЕННЫЙ БЛОК ПРИЦЕЛИВАНИЯ ---
+       bool rightMouseAim = !MobileInputBridge.IsMobileUIActive && !MobileInputBridge.IsPointerOverUI() && Input.GetMouseButton(1);
+        bool aimActive = (rightMouseAim || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw && Time.timeScale > 0f;
+
+        if (aimActive)
+        {
+            aiming = true;
+            // Оружие не двигается
+
+            // Плавный переход к прицелу (FOV)
+            float t = Mathf.Clamp01(8f * Time.deltaTime); // 8f - это скорость
+            if (mainCam != null)
+                mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, FOV, t);
+            if (weaponCam != null)
+                weaponCam.fieldOfView = Mathf.Lerp(weaponCam.fieldOfView, FOV, t);
+        }
+        else
+        {
+            aiming = false;
+
+            // Плавный возврат обратно
+            float t = Mathf.Clamp01(8f * Time.deltaTime); // Скорость возврата
+            if (mainCam != null)
+                mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, 60f, t);
+            if (weaponCam != null)
+                weaponCam.fieldOfView = Mathf.Lerp(weaponCam.fieldOfView, 50f, t);
+        }
+        // --------------------------------------
     }
 
 
@@ -394,7 +419,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         selected = true; canSwicthMode = true;
     }
 
-                public virtual void fireSemi()
+    public virtual void fireSemi()
     {
         if (reloading || draw) return;
         if (!NoLimits && AmmoInMag <= 0)
@@ -411,8 +436,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
             nextFireTime = Time.time + fireRate;
         }
     }
-
-
 
     public virtual void fireLauncher()
     {
@@ -448,14 +471,14 @@ public class WeaponScriptNEW1 : MonoBehaviour
                 nextFireTime = Time.time + fireRate;
             }
         }
-                else if (!NoLimits && AmmoInMag <= 0)
+        else if (!NoLimits && AmmoInMag <= 0)
         {
             if (enableAutoReload && magazines > 0) StartCoroutine(Reload());
             else                                   StartCoroutine(OutOfAmmo());
         }
     }
 
-        public virtual IEnumerator fireOneBullet()
+    public virtual IEnumerator fireOneBullet()
     {
         if (nextFireTime > Time.time || draw)
         {
@@ -524,7 +547,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
             }
         }
 
-                        // Железобетонный старт трассера строго из 3D-модели дула на экране
+        // Железобетонный старт трассера строго из 3D-модели дула на экране
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
         Vector3 start = cam.transform.position + cam.transform.right * 0.28f - cam.transform.up * 0.22f + cam.transform.forward * 0.85f;
 
@@ -554,8 +577,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
         TracerRunner.Spawn(start, endPoint);
 
-
-
         // Отдача — один раз на пулю
         ApplyRecoilKick();
 
@@ -567,7 +588,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (Physics.Raycast(position, direction, out hit2, range, layerMask.value) && hit2.rigidbody != null)
                 hit2.rigidbody.AddForceAtPosition(force * direction, hit2.point);
         }
-                if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f);
+        if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f);
         m_LastFrameShot = Time.frameCount;
         PlayAnim("Fire", true);
 
@@ -829,7 +850,7 @@ private void ForceStopAnimations()
         SetWeaponRenderersEnabled(true);
     }
 
-      public virtual void OnDisable()
+    public virtual void OnDisable()
     {
         StopAllCoroutines();
         ResetWeaponState();

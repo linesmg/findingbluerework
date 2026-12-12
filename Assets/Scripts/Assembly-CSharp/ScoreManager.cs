@@ -1,124 +1,10 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
-using Boo.Lang;
 using UnityEngine;
 
-[Serializable]
 [ExecuteInEditMode]
 public class ScoreManager : MonoBehaviour
 {
-    [Serializable]
-    internal sealed class _0024addPopup_0024451 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal SoundController1 _0024sc_0024452;
-            internal ScoreManager _0024self__0024453;
-            public _0024(ScoreManager self_) { _0024self__0024453 = self_; }
-            public override bool MoveNext()
-            {
-                int num;
-                switch (_state)
-                {
-                    default:
-                        if (!_0024self__0024453.onOff)
-                        {
-                            _0024self__0024453.onOff = true;
-                            num = (Yield(2, new WaitForSeconds(2f)) ? 1 : 0);
-                            break;
-                        }
-                        goto IL_015a;
-                    case 2:
-                        if (_0024self__0024453.SaveScript != null)
-                            _0024self__0024453.SaveScript.eventOn = true;
-                        _0024sc_0024452 = _0024self__0024453.gameObject.GetComponent<SoundController1>();
-                        if (_0024sc_0024452 != null)
-                        {
-                            _0024sc_0024452.playIn = false;
-                            if (_0024self__0024453.SaveScript != null && _0024self__0024453.SaveScript.musicOn == 0 && _0024sc_0024452.s3Source != null)
-                            {
-                                _0024sc_0024452.s3Source.Play();
-                            }
-                        }
-                        if (_0024self__0024453.losetable != null)
-                            _0024self__0024453.losetable.transform.position = new Vector3(0f, -486f, -10f);
-                        num = (Yield(3, new WaitForSeconds(0.3f)) ? 1 : 0);
-                        break;
-                    case 3:
-                        try
-                        {
-                            if (_0024self__0024453.ttp != null && _0024self__0024453.ttp.pauseControllers != null)
-                                _0024self__0024453.ttp.pauseControllers.ActivatePauseProtocol();
-                        }
-                        catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
-                        goto IL_015a;
-                    case 1:
-                        num = 0;
-                        break;
-                    IL_015a:
-                        YieldDefault(1);
-                        goto case 1;
-                }
-                return (byte)num != 0;
-            }
-        }
-        internal ScoreManager _0024self__0024454;
-        public _0024addPopup_0024451(ScoreManager self_) { _0024self__0024454 = self_; }
-        public override IEnumerator<WaitForSeconds> GetEnumerator() { return new _0024(_0024self__0024454); }
-    }
-
-    [Serializable]
-    internal sealed class _0024pausePopup_0024455 : GenericGenerator<WaitForSeconds>
-    {
-        [Serializable]
-        internal sealed class _0024 : GenericGeneratorEnumerator<WaitForSeconds>, IEnumerator
-        {
-            internal ScoreManager _0024self__0024456;
-            public _0024(ScoreManager self_) { _0024self__0024456 = self_; }
-            public override bool MoveNext()
-            {
-                int state = _state;
-                int num;
-                if (state != 2)
-                {
-                    if (state == 1) goto IL_00e2;
-                    if (!_0024self__0024456.onOff)
-                    {
-                        _0024self__0024456.onOff = true;
-                        if (_0024self__0024456.SaveScript != null)
-                            _0024self__0024456.SaveScript.eventOn = true;
-                        if (_0024self__0024456.pausetable != null)
-                            _0024self__0024456.pausetable.transform.position = new Vector3(0f, -486f, -10f);
-                        num = (Yield(2, new WaitForSeconds(0.3f)) ? 1 : 0);
-                        goto IL_00f6;
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        if (_0024self__0024456.ttp != null && _0024self__0024456.ttp.pauseControllers != null)
-                            _0024self__0024456.ttp.pauseControllers.ActivatePauseProtocol();
-                    }
-                    catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
-                    _0024self__0024456.pauseStartTime = Time.time;
-                }
-                YieldDefault(1);
-                goto IL_00e2;
-                IL_00e2:
-                num = 0;
-                goto IL_00f6;
-                IL_00f6:
-                return (byte)num != 0;
-            }
-        }
-        internal ScoreManager _0024self__0024457;
-        public _0024pausePopup_0024455(ScoreManager self_) { _0024self__0024457 = self_; }
-        public override IEnumerator<WaitForSeconds> GetEnumerator() { return new _0024(_0024self__0024457); }
-    }
-
     public static bool EscPaused => Time.timeScale == 0f;
     public bool onOff;
     public object leveltest;
@@ -186,19 +72,18 @@ public class ScoreManager : MonoBehaviour
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) SaveScript = saveObj.GetComponent<SaveTool>();
         limitTime = pointsToNextRank * 60;
-        SoundController1 soundController = gameObject.GetComponent<SoundController1>();
+        SoundController1 soundController = GetComponent<SoundController1>();
         if (SaveScript != null) SaveScript.Loadsound();
         if (soundController != null)
         {
-            if (SaveScript != null && SaveScript.musicOn == 0) soundController.playIn = true;
-            else soundController.playIn = false;
+            soundController.playIn = SaveScript != null && SaveScript.musicOn == 0;
         }
         startTime = Time.time;
     }
 
     public virtual void Update()
     {
-        if (txt2 != null) txt2.Text = string.Empty + currentCount + "/" + pointsToNextRank;
+        if (txt2 != null) txt2.Text = currentCount + "/" + pointsToNextRank;
         if (pointcount)
         {
             if (tempscore <= 0f)
@@ -211,7 +96,7 @@ public class ScoreManager : MonoBehaviour
                 tempscore -= Mathf.RoundToInt(Time.deltaTime * 1000f);
                 displayscore += Mathf.RoundToInt(Time.deltaTime * 1000f);
             }
-            if (txt != null) txt.Text = string.Empty + displayscore;
+            if (txt != null) txt.Text = displayscore.ToString();
         }
         if (ttp != null && ttp.btpress8)
         {
@@ -245,32 +130,39 @@ public class ScoreManager : MonoBehaviour
         int hiscoreC = SaveScript != null ? SaveScript.hiscoreC : 0;
         currentCount += value;
         if (currentCount < pointsToNextRank || onOff) return;
+
         onOff = true;
         LevelSelectUI.CompleteCurrentStage();
         if (SaveScript != null) SaveScript.eventOn = true;
+
         finishiTime = Time.time;
         spentTime = finishiTime - startTime - pauseSpent;
         if (spentTime < limitTime / 3f) timeScore = 3000;
         else if (spentTime >= limitTime / 3f && spentTime < limitTime / 2f) timeScore = 2000;
         else timeScore = 1000;
+
         currentScore = timeScore + fieldScore;
         if (wintable != null) wintable.transform.position = new Vector3(0f, -486f, -10f);
-        SoundController1 soundController = gameObject.GetComponent<SoundController1>();
+
+        SoundController1 soundController = GetComponent<SoundController1>();
         if (soundController != null)
         {
             soundController.playIn = false;
             if (SaveScript != null && SaveScript.musicOn == 0 && soundController.s2Source != null)
                 soundController.s2Source.Play();
         }
+
         try
         {
             if (ttp != null && ttp.pauseControllers != null)
                 ttp.pauseControllers.ActivatePauseProtocol();
         }
         catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
+
         pointcount = true;
         tempscore = currentScore;
         tempscore2 = currentScore;
+
         if (currentScore >= 2000)
         {
             if (star1 != null && star1po != null) Instantiate(star1, star1po.position, transform.rotation);
@@ -291,6 +183,7 @@ public class ScoreManager : MonoBehaviour
         {
             if (star1 != null && star1po != null) Instantiate(star1, star1po.position, transform.rotation);
         }
+
         if (SaveScript != null && currentScore > hiscoreC)
         {
             SaveScript.hiscoreC = currentScore;
@@ -301,8 +194,52 @@ public class ScoreManager : MonoBehaviour
         }
     }
 
-    public virtual IEnumerator addPopup() { return new _0024addPopup_0024451(this).GetEnumerator(); }
-    public virtual IEnumerator pausePopup() { return new _0024pausePopup_0024455(this).GetEnumerator(); }
+    public virtual IEnumerator addPopup()
+    {
+        if (onOff) yield break;
+        onOff = true;
+        yield return new WaitForSeconds(2f);
+
+        if (SaveScript != null) SaveScript.eventOn = true;
+        SoundController1 sc = GetComponent<SoundController1>();
+        if (sc != null)
+        {
+            sc.playIn = false;
+            if (SaveScript != null && SaveScript.musicOn == 0 && sc.s3Source != null)
+            {
+                sc.s3Source.Play();
+            }
+        }
+
+        if (losetable != null) losetable.transform.position = new Vector3(0f, -486f, -10f);
+        yield return new WaitForSeconds(0.3f);
+
+        try
+        {
+            if (ttp != null && ttp.pauseControllers != null)
+                ttp.pauseControllers.ActivatePauseProtocol();
+        }
+        catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
+    }
+
+    public virtual IEnumerator pausePopup()
+    {
+        if (onOff) yield break;
+        onOff = true;
+        if (SaveScript != null) SaveScript.eventOn = true;
+        if (pausetable != null) pausetable.transform.position = new Vector3(0f, -486f, -10f);
+
+        yield return new WaitForSeconds(0.3f);
+
+        try
+        {
+            if (ttp != null && ttp.pauseControllers != null)
+                ttp.pauseControllers.ActivatePauseProtocol();
+        }
+        catch (Exception ex) { Debug.LogWarning("PC port: pause failed: " + ex.Message); }
+
+        pauseStartTime = Time.time;
+    }
 
     public virtual void pausePopupOff()
     {
@@ -316,14 +253,14 @@ public class ScoreManager : MonoBehaviour
 
     public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
     {
-        GameObject gameObject = new GameObject("One shot audio");
-        gameObject.transform.position = position;
-        AudioSource audioSource = gameObject.AddComponent<AudioSource>();
+        GameObject go = new GameObject("One shot audio");
+        go.transform.position = position;
+        AudioSource audioSource = go.AddComponent<AudioSource>();
         audioSource.clip = clip;
         audioSource.volume = volume;
         audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
         audioSource.Play();
-        UnityEngine.Object.Destroy(gameObject, clip.length);
+        Destroy(go, clip.length);
         return audioSource;
     }
 

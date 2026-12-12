@@ -1,26 +1,17 @@
+// MouseLook.cs (полная версия)
 using UnityEngine;
 
 public class MouseLook : MonoBehaviour
 {
     [Header("Настройки чувствительности")]
-    [Tooltip("Базовый множитель чувствительности (умножается на PortSettings.MouseSensitivity).")]
     public float baseSensitivity = 2.0f;
-
-    [Tooltip("Ограничение вертикального угла (градусы).")]
     public float minPitch = -80f;
     public float maxPitch = 80f;
 
     [Header("Отдача (Recoil)")]
-    [Tooltip("Скорость возврата отдачи, градусов в секунду.")]
     public float recoilRecoverySpeed = 8f;
-
-    [Tooltip("Задержка перед началом возврата отдачи после последнего выстрела, сек.")]
     public float recoilRecoveryDelay = 0.12f;
-
-    [Tooltip("Максимальная накопленная отдача вверх, градусы.")]
     public float recoilMaxPitch = 20f;
-
-    [Tooltip("Максимальная накопленная отдача в стороны, градусы.")]
     public float recoilMaxYaw = 10f;
 
     [Header("Ссылки")]
@@ -31,8 +22,7 @@ public class MouseLook : MonoBehaviour
     private float pitch = 0f;
     private bool cursorLocked = false;
 
-    // ---- Отдача (живёт отдельно от pitch/yaw мыши, чтобы не было конфликта) ----
-    private float recoilPitchOffset = 0f;   // <0 = камера смотрит вверх
+    private float recoilPitchOffset = 0f;
     private float recoilYawOffset = 0f;
     private float lastRecoilTime = -10f;
 
@@ -49,7 +39,7 @@ public class MouseLook : MonoBehaviour
             }
         }
 
-                Camera cam = GetComponent<Camera>();
+        Camera cam = GetComponent<Camera>();
         if (cam == null) cam = GetComponentInChildren<Camera>();
         if (cam != null) cameraTransform = cam.transform;
         else if (cameraTransform == null)
@@ -57,7 +47,6 @@ public class MouseLook : MonoBehaviour
             GameObject camObj = GameObject.Find("Main Camera");
             if (camObj != null) cameraTransform = camObj.transform;
         }
-
 
         if (playerBody != null)
         {
@@ -83,14 +72,9 @@ public class MouseLook : MonoBehaviour
         if (hasFocus) LockCursorIfPlaying();
     }
 
-    /// <summary>
-    /// Импульс отдачи от оружия. Положительный pitchUp = дёрнуть камеру вверх,
-    /// положительный yawRight = дёрнуть камеру вправо.
-    /// Внутри поля offset независимы от полей pitch/yaw, управляемых мышью.
-    /// </summary>
     public void AddRecoil(float pitchUp, float yawRight)
     {
-        recoilPitchOffset -= pitchUp;   // отрицательный offset = камера смотрит вверх
+        recoilPitchOffset -= pitchUp;
         recoilYawOffset += yawRight;
 
         recoilPitchOffset = Mathf.Clamp(recoilPitchOffset, -recoilMaxPitch, 5f);
@@ -99,7 +83,6 @@ public class MouseLook : MonoBehaviour
         lastRecoilTime = Time.time;
     }
 
-    /// <summary>Полный сброс отдачи (для смены оружия/меню).</summary>
     public void ResetRecoil()
     {
         recoilPitchOffset = 0f;
@@ -107,9 +90,8 @@ public class MouseLook : MonoBehaviour
         lastRecoilTime = -10f;
     }
 
-        private void Update()
+    private void Update()
     {
-        // Если MouseLook висит сразу на двух камерах — крутим тело только с главной.
         Camera cam = GetComponent<Camera>();
         if (cam != null && !cam.CompareTag("MainCamera")) return;
 
@@ -125,6 +107,7 @@ public class MouseLook : MonoBehaviour
 
         float rawX = mobileLook ? MobileInputBridge.LookDeltaX : Input.GetAxisRaw("Mouse X");
         float rawY = mobileLook ? MobileInputBridge.LookDeltaY : Input.GetAxisRaw("Mouse Y");
+
         float mouseX = rawX * baseSensitivity * sens;
         float mouseY = rawY * baseSensitivity * sens;
 
@@ -175,6 +158,13 @@ public class MouseLook : MonoBehaviour
 
         if (cameraTransform != null)
             cameraTransform.localRotation = Quaternion.Euler(finalPitch, 0f, 0f);
+
+        // --- ВАЖНО: ОБНУЛЯЕМ ДЕЛЬТУ ПОСЛЕ ТОГО, КАК ПОВЕРНУЛИ КАМЕРУ ---
+        if (mobileLook)
+        {
+            MobileInputBridge.LookDeltaX = 0f;
+            MobileInputBridge.LookDeltaY = 0f;
+        }
     }
 
     private void LockCursorIfPlaying(bool mobileLook = false)

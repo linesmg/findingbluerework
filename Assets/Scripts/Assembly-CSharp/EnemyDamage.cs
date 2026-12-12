@@ -1,127 +1,105 @@
-using System;
 using UnityEngine;
 
-[Serializable]
 public class EnemyDamage : MonoBehaviour
 {
-	public int blueCount;
+    public int blueCount;
+    public int addScore;
+    public float hp = 100f;
+    public float HpPerBar = 100f;
+    public Rigidbody deadReplacement;
+    public GameObject GOPos;
 
-	public int addScore;
+    public UIProgressBar progressBar;
+    public UIProgressBar progressBar2;
+    public UIProgressBar progressBar3;
+    public UIProgressBar progressBar4;
+    public UIProgressBar progressBar5;
 
-	public float hp;
+    private ScoreManager scoreManager;
+    private Transform deadline;
+    private Transform myTransform;
+    private float totalHp;
+    private SaveTool stScript;
 
-	public float HpPerBar;
+    public virtual void Awake()
+    {
+        myTransform = transform;
+        GameObject saveObj = GameObject.Find("SaveTool");
+        if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
+    }
 
-	public Rigidbody deadReplacement;
+    public virtual void Start()
+    {
+        float mult = (stScript != null && stScript.enemyE > 0f) ? stScript.enemyE : 1f;
+        hp *= mult;
+        HpPerBar *= mult;
 
-	public GameObject GOPos;
+        GameObject deadObj = GameObject.FindWithTag("deadLine");
+        if (deadObj != null) deadline = deadObj.transform;
 
-	private ScoreManager scoreManager;
+        GameObject smObj = GameObject.FindWithTag("ScoreManager");
+        if (smObj != null) scoreManager = smObj.GetComponent<ScoreManager>();
 
-	private Transform deadline;
+        totalHp = hp;
+    }
 
-	private Transform myTransform;
+    public virtual void Update()
+    {
+        if (HpPerBar > 0f && totalHp > 0f)
+        {
+            int bars = Mathf.RoundToInt(totalHp / HpPerBar);
+            float segment = totalHp / Mathf.Max(1, bars);
+            SetBar(progressBar, hp / segment);
+            SetBar(progressBar2, (hp - segment) / segment);
+            SetBar(progressBar3, (hp - segment * 2f) / segment);
+            SetBar(progressBar4, (hp - segment * 3f) / segment);
+            SetBar(progressBar5, (hp - segment * 4f) / segment);
+        }
 
-	private float totalHp;
+        if (deadline != null && myTransform.position.y < deadline.position.y)
+        {
+            ApplyDamage(5000f);
+        }
+    }
 
-	public UIProgressBar progressBar;
+    private void SetBar(UIProgressBar bar, float value)
+    {
+        if (bar != null) bar.Value = Mathf.Clamp01(value);
+    }
 
-	public UIProgressBar progressBar2;
+    public virtual void ApplyDamage(float damage)
+    {
+        if (hp <= 0f) return;
 
-	public UIProgressBar progressBar3;
+        hp -= damage;
+        if (hp <= 0f)
+        {
+            Replace();
+        }
+    }
 
-	public UIProgressBar progressBar4;
+    public virtual void Replace()
+    {
+        if (deadReplacement != null)
+        {
+            Transform spawnTr = GOPos != null ? GOPos.transform : transform;
+            Rigidbody body = Instantiate(deadReplacement, spawnTr.position, spawnTr.rotation);
 
-	public UIProgressBar progressBar5;
+            if (scoreManager != null)
+            {
+                scoreManager.addScore(addScore);
+                scoreManager.addCount(blueCount);
+            }
 
-	private SaveTool stScript;
+            Rigidbody myRb = GetComponent<Rigidbody>();
+            if (myRb != null)
+            {
+                body.velocity = myRb.velocity;
+                body.angularVelocity = myRb.angularVelocity;
+            }
+        }
+        Destroy(gameObject);
+    }
 
-	public EnemyDamage()
-	{
-		hp = 100f;
-		HpPerBar = 100f;
-	}
-
-	public virtual void Awake()
-	{
-		myTransform = base.transform;
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-	}
-
-	public virtual void Start()
-	{
-		hp *= stScript.enemyE;
-		HpPerBar *= stScript.enemyE;
-		deadline = GameObject.FindWithTag("deadLine").transform;
-		GameObject gameObject = GameObject.FindWithTag("ScoreManager");
-		scoreManager = (ScoreManager)gameObject.GetComponent("ScoreManager");
-		totalHp = hp;
-	}
-
-	public virtual void Update()
-	{
-		if (totalHp == HpPerBar)
-		{
-			progressBar.Value = hp / totalHp;
-		}
-		if (totalHp == HpPerBar * 2f)
-		{
-			progressBar.Value = hp / (totalHp / 2f);
-			progressBar2.Value = (hp - totalHp / 2f) / (totalHp / 2f);
-		}
-		if (totalHp == HpPerBar * 3f)
-		{
-			progressBar.Value = hp / (totalHp / 3f);
-			progressBar2.Value = (hp - totalHp / 3f) / (totalHp / 3f);
-			progressBar3.Value = (hp - totalHp / 3f * 2f) / (totalHp / 3f);
-		}
-		if (totalHp == HpPerBar * 4f)
-		{
-			progressBar.Value = hp / (totalHp / 4f);
-			progressBar2.Value = (hp - totalHp / 4f) / (totalHp / 4f);
-			progressBar3.Value = (hp - totalHp / 4f * 2f) / (totalHp / 4f);
-			progressBar4.Value = (hp - totalHp / 4f * 3f) / (totalHp / 4f);
-		}
-		if (totalHp == HpPerBar * 5f)
-		{
-			progressBar.Value = hp / (totalHp / 5f);
-			progressBar2.Value = (hp - totalHp / 5f) / (totalHp / 5f);
-			progressBar3.Value = (hp - totalHp / 5f * 2f) / (totalHp / 5f);
-			progressBar4.Value = (hp - totalHp / 5f * 3f) / (totalHp / 5f);
-			progressBar5.Value = (hp - totalHp / 5f * 4f) / (totalHp / 5f);
-		}
-		if (!(myTransform.position.y >= deadline.position.y))
-		{
-			ApplyDamage(5000f);
-		}
-	}
-
-	public virtual void ApplyDamage(float damage)
-	{
-		if (hp > 0f)
-		{
-			hp -= damage;
-			if (!(hp > 0f))
-			{
-				Replace();
-			}
-		}
-	}
-
-	public virtual void Replace()
-	{
-		if ((bool)deadReplacement)
-		{
-			Rigidbody rigidbody = UnityEngine.Object.Instantiate(deadReplacement, GOPos.transform.position, GOPos.transform.rotation);
-			scoreManager.addScore(addScore);
-			scoreManager.addCount(blueCount);
-			rigidbody.GetComponent<Rigidbody>().velocity = GetComponent<Rigidbody>().velocity;
-			rigidbody.angularVelocity = GetComponent<Rigidbody>().angularVelocity;
-		}
-		UnityEngine.Object.Destroy(base.gameObject);
-	}
-
-	public virtual void Main()
-	{
-	}
+    public virtual void Main() { }
 }

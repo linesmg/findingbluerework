@@ -1,169 +1,138 @@
-using System;
-using Boo.Lang.Runtime;
 using UnityEngine;
-using UnityScript.Lang;
 
-[Serializable]
 public class Grenade : MonoBehaviour
 {
-	private Transform thisTransform;
+    private Transform thisTransform;
+    public float minY = -10f;
+    public GameObject smoke;
+    public GameObject explosionEmitter;
+    public float explosionTime;
+    public float explosionRadius;
+    public float power = 3200f;
+    private float timer;
+    public AudioClip nearSounds;
+    public float farSoundDistance = 25f;
+    private bool exploded;
+    private SaveTool stScript;
 
-	public float minY;
+    public virtual void Awake()
+    {
+        GameObject saveObj = GameObject.Find("SaveTool");
+        if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
+    }
 
-	public GameObject smoke;
+    public virtual void Start()
+    {
+        PlaySound();
+        exploded = false;
+        timer = 0f;
+        thisTransform = transform;
+    }
 
-	public GameObject explosionEmitter;
+    public virtual void Detonate()
+    {
+        if (exploded) return;
+        exploded = true;
 
-	public float explosionTime;
+        Renderer rend = GetComponent<Renderer>();
+        if (rend != null)
+        {
+            rend.enabled = false;
+            if (smoke != null) Destroy(smoke);
+        }
+        else
+        {
+            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            {
+                if (r != null) r.enabled = false;
+            }
+        }
 
-	public float explosionRadius;
+        Vector3 position = thisTransform.position;
+        Collider[] colliders = Physics.OverlapSphere(position, explosionRadius);
 
-	public float power;
+        if (colliders != null)
+        {
+            foreach (Collider col in colliders)
+            {
+                if (col == null) continue;
+                col.gameObject.SendMessage("Destruct", SendMessageOptions.DontRequireReceiver);
 
-	private float timer;
+                Rigidbody rb = col.GetComponent<Rigidbody>();
+                if (rb == null && col.transform.parent != null)
+                    rb = col.transform.parent.GetComponent<Rigidbody>();
 
-	public AudioClip nearSounds;
+                if (rb != null)
+                {
+                    rb.isKinematic = false;
+                    rb.AddExplosionForce(power, position, explosionRadius, 3f);
+                }
 
-	public float farSoundDistance;
+                if (col.CompareTag("glass"))
+                {
+                    col.gameObject.SendMessage("BreakAll", SendMessageOptions.DontRequireReceiver);
+                }
+            }
+        }
 
-	private bool exploded;
+        gameObject.SendMessage("Explode", SendMessageOptions.DontRequireReceiver);
+        if (explosionEmitter != null)
+        {
+            Instantiate(explosionEmitter, transform.position, Quaternion.identity);
+        }
+    }
 
-	private RaycastHit hit;
+    public virtual void PlaySound()
+    {
+        AudioSource audio = GetComponent<AudioSource>();
+        if (audio != null && nearSounds != null && (stScript == null || stScript.soundOn == 0))
+        {
+            audio.PlayOneShot(nearSounds);
+        }
+    }
 
-	private SaveTool stScript;
+    public virtual void Update()
+    {
+        if (thisTransform.position.y < minY)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
-	public Grenade()
-	{
-		minY = -10f;
-		power = 3200f;
-		farSoundDistance = 25f;
-	}
+        if (exploded && timer > 0f)
+        {
+            timer -= Time.deltaTime;
+            if (timer <= 0f)
+            {
+                Destroy(gameObject);
+            }
+        }
+    }
 
-	public virtual void Awake()
-	{
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
-	}
+    public virtual void OnCollisionEnter(Collision c)
+    {
+        if (!exploded)
+        {
+            Detonate();
+            Destroy(gameObject);
+        }
+    }
 
-	public virtual void Start()
-	{
-		PlaySound();
-		exploded = false;
-		timer = 0f;
-		thisTransform = base.transform;
-	}
+    public virtual void OnCollisionStay(Collision c)
+    {
+        if (!exploded)
+        {
+            Detonate();
+            Destroy(gameObject);
+        }
+    }
 
-	public virtual void Detonate()
-	{
-		if (exploded)
-		{
-			return;
-		}
-		exploded = true;
-		if (GetComponent<Renderer>() != null)
-		{
-			GetComponent<Renderer>().enabled = false;
-			if (smoke != null)
-			{
-				UnityEngine.Object.Destroy(smoke);
-			}
-		}
-		else
-		{
-			Component[] componentsInChildren = GetComponentsInChildren(typeof(Renderer));
-			int i = 0;
-			Component[] array = componentsInChildren;
-			for (int num = array.Length; i < num; i++)
-			{
-				((Renderer)array[i]).enabled = false;
-			}
-		}
-		Vector3 position = thisTransform.position;
-		Collider[] array2 = Physics.OverlapSphere(position, explosionRadius);
-		Rigidbody rigidbody = null;
-		if (!RuntimeServices.EqualityOperator(array2, null))
-		{
-			for (int j = 0; j < Extensions.get_length((System.Array)array2); j++)
-			{
-				array2[j].gameObject.SendMessage("Destruct", SendMessageOptions.DontRequireReceiver);
-				rigidbody = null;
-				rigidbody = array2[j].gameObject.GetComponent<Rigidbody>();
-				if (rigidbody != null)
-				{
-					rigidbody.isKinematic = false;
-				}
-				else if (array2[j].gameObject.transform.parent != null)
-				{
-					rigidbody = array2[j].gameObject.transform.parent.GetComponent<Rigidbody>();
-					if (rigidbody != null)
-					{
-						rigidbody.isKinematic = false;
-					}
-				}
-				if (rigidbody != null)
-				{
-					rigidbody.AddExplosionForce(power, position, explosionRadius, 3f);
-				}
-				if (array2[j].GetComponent<Collider>().tag == "glass")
-				{
-					array2[j].gameObject.SendMessage("BreakAll", SendMessageOptions.DontRequireReceiver);
-				}
-			}
-		}
-		base.gameObject.SendMessage("Explode", SendMessageOptions.DontRequireReceiver);
-		if (explosionEmitter != null)
-		{
-			UnityEngine.Object.Instantiate(explosionEmitter, base.transform.position, Quaternion.identity);
-		}
-	}
-
-	public virtual void PlaySound()
-	{
-		if (stScript.soundOn == 0)
-		{
-			GetComponent<AudioSource>().PlayOneShot(nearSounds);
-		}
-	}
-
-	public virtual void Update()
-	{
-		if (!(thisTransform.position.y >= minY))
-		{
-			UnityEngine.Object.Destroy(base.gameObject);
-		}
-		if (exploded && !(timer <= 0f))
-		{
-			timer -= Time.deltaTime;
-			if (!(timer > 0f))
-			{
-				UnityEngine.Object.Destroy(base.gameObject);
-			}
-		}
-	}
-
-	public virtual void OnCollisionEnter(Collision c)
-	{
-		if (!exploded)
-		{
-			Detonate();
-			UnityEngine.Object.Destroy(base.gameObject);
-		}
-	}
-
-	public virtual void OnCollisionStay(Collision c)
-	{
-		if (!exploded)
-		{
-			Detonate();
-			UnityEngine.Object.Destroy(base.gameObject);
-		}
-	}
-
-	public virtual void OnCollisionExit(Collision c)
-	{
-		if (!exploded)
-		{
-			Detonate();
-			UnityEngine.Object.Destroy(base.gameObject);
-		}
-	}
+    public virtual void OnCollisionExit(Collision c)
+    {
+        if (!exploded)
+        {
+            Detonate();
+            Destroy(gameObject);
+        }
+    }
 }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -14,11 +15,20 @@ public static class MobileInputBridge
     public static bool FireDown;
     public static bool JumpDown;
     public static bool JumpHeld;
+
     public static bool ZoomDown;
     public static bool ZoomToggled;
+
     public static bool SwitchNextDown;
     public static bool SwitchPrevDown;
+
     public static bool InteractDown;
+
+    public static bool CrouchToggled;
+    public static bool CrouchHeld;
+
+    // Событие, которое срабатывает при переключении мобильного UI
+    public static event Action OnMobileUIChanged;
 
     public static bool IsMobileUIActive
     {
@@ -34,6 +44,8 @@ public static class MobileInputBridge
         {
             PlayerPrefs.SetInt("MobileUI", value ? 1 : 0);
             PlayerPrefs.Save();
+            // Вызываем событие при изменении
+            OnMobileUIChanged?.Invoke();
         }
     }
 
@@ -56,8 +68,7 @@ public static class MobileInputBridge
 
     public static void ResetFrameTriggers()
     {
-        LookDeltaX = 0f;
-        LookDeltaY = 0f;
+        // LookDeltaX и LookDeltaY НЕ сбрасываем здесь, камера делает это сама!
         FireDown = false;
         JumpDown = false;
         ZoomDown = false;
@@ -74,6 +85,8 @@ public static class MobileInputBridge
         FireHeld = false;
         JumpHeld = false;
         ZoomToggled = false;
+        CrouchToggled = false;
+        CrouchHeld = false;
         ResetFrameTriggers();
     }
 }
