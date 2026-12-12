@@ -107,31 +107,31 @@ public class MouseLook : MonoBehaviour
         lastRecoilTime = -10f;
     }
 
-    private void Update()
+        private void Update()
     {
         // Если MouseLook висит сразу на двух камерах — крутим тело только с главной.
         Camera cam = GetComponent<Camera>();
         if (cam != null && !cam.CompareTag("MainCamera")) return;
 
-        LockCursorIfPlaying();
+        bool mobileLook = MobileInputBridge.IsMobileUIActive || Input.touchCount > 0;
+        LockCursorIfPlaying(mobileLook);
 
-        if (Cursor.lockState != CursorLockMode.Locked) return;
+        if (!mobileLook && Cursor.lockState != CursorLockMode.Locked) return;
         if (Time.timeScale <= 0f) return;
 
         float sens = 1f;
         try { sens = PortSettings.MouseSensitivity; } catch { sens = 1f; }
         if (sens <= 0f) sens = 1f;
 
-        float mouseX = Input.GetAxisRaw("Mouse X") * baseSensitivity * sens;
-        float mouseY = Input.GetAxisRaw("Mouse Y") * baseSensitivity * sens;
+        float rawX = mobileLook ? MobileInputBridge.LookDeltaX : Input.GetAxisRaw("Mouse X");
+        float rawY = mobileLook ? MobileInputBridge.LookDeltaY : Input.GetAxisRaw("Mouse Y");
+        float mouseX = rawX * baseSensitivity * sens;
+        float mouseY = rawY * baseSensitivity * sens;
 
-        // pitchDelta > 0 → прибавка к pitch (взгляд вниз).
         float pitchDelta = -mouseY;
         float yawDelta   =  mouseX;
 
-        // ---- Поглощение компенсации отдачи: если игрок тянет мышь ПРОТИВ отдачи,
-        // сначала гасим offset, остаток идёт в базовый прицел ----
-        if (recoilPitchOffset < 0f && pitchDelta > 0f)          // отдача вверх, игрок тянет вниз
+        if (recoilPitchOffset < 0f && pitchDelta > 0f)
         {
             float absorb = Mathf.Min(pitchDelta, -recoilPitchOffset);
             recoilPitchOffset += absorb;
@@ -157,11 +157,9 @@ public class MouseLook : MonoBehaviour
             yawDelta        += absorb;
         }
 
-        // ---- Применяем ввод мыши ----
         yaw   += yawDelta;
         pitch  = Mathf.Clamp(pitch + pitchDelta, minPitch, maxPitch);
 
-                // ---- Плавный подъём при зажиме (delay > 0.10s) и быстрый возврат после очереди ----
         if (Time.time - lastRecoilTime > 0.13f)
         {
             float recSpeed = Mathf.Max(recoilRecoverySpeed, 20f);
@@ -169,9 +167,6 @@ public class MouseLook : MonoBehaviour
             recoilYawOffset   = Mathf.MoveTowards(recoilYawOffset,   0f, recSpeed * 1.4f * Time.deltaTime);
         }
 
-
-
-        // ---- Итоговый взгляд: pitch мыши + offset отдачи ----
         float finalPitch = Mathf.Clamp(pitch + recoilPitchOffset, minPitch - 5f, maxPitch + 5f);
         float finalYaw   = yaw + recoilYawOffset;
 
@@ -182,9 +177,9 @@ public class MouseLook : MonoBehaviour
             cameraTransform.localRotation = Quaternion.Euler(finalPitch, 0f, 0f);
     }
 
-    private void LockCursorIfPlaying()
+    private void LockCursorIfPlaying(bool mobileLook = false)
     {
-        if (Time.timeScale > 0f)
+        if (Time.timeScale > 0f && !mobileLook)
         {
             if (!cursorLocked || Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
             {
@@ -195,7 +190,7 @@ public class MouseLook : MonoBehaviour
         }
         else
         {
-            if (cursorLocked)
+            if (cursorLocked || Cursor.lockState == CursorLockMode.Locked || !Cursor.visible)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

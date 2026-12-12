@@ -2,8 +2,8 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1045 &1
 EditorBuildSettings:
-  serializedVersion: 2
   m_ObjectHideFlags: 0
+  serializedVersion: 2
   m_Scenes:
   - enabled: 1
     path: Assets/01Scene/StartScene/TotalMenu1add11.unity
@@ -209,3 +209,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/01Scene/StageScene/01Stages/s115.unity
     guid: d989bd25101807b4ab31a7b14d08b144
+  - enabled: 1
+    path: Assets/01Scene/StageScene/01Stages/sPvPArena.unity
+    guid: 6714ce7e9eb5ac543ae5552c7b7695a5
+  m_configObjects: {}

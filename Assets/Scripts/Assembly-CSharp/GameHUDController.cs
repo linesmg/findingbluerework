@@ -181,6 +181,14 @@ private void Start()
         scaler.matchWidthOrHeight = 1f;
     }
 
+        Transform mobileLayer = transform.Find("MobileControlsLayer");
+    if (mobileLayer != null)
+    {
+        bool showMobile = MobileInputBridge.IsMobileUIActive;
+        mobileLayer.gameObject.SetActive(showMobile);
+        if (showMobile && mobileLayer.GetComponent<MobileControlsUI>() == null)
+            mobileLayer.gameObject.AddComponent<MobileControlsUI>();
+    }
 
     EnsureValidSkybox();
     Camera[] allCams = FindObjectsOfType<Camera>(true);

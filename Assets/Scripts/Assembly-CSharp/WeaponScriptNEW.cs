@@ -1,4 +1,4 @@
-﻿// WeaponScriptNEW.cs
+﻿﻿// WeaponScriptNEW.cs
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -303,55 +303,32 @@ public class WeaponScriptNEW : MonoBehaviour
         bulletsLeft = CurrentAmmo;
     }
 
-    public virtual void Update()
-{
-    if (!Application.isPlaying) return;
-    bulletsLeft = CurrentAmmo;
-    if (txt != null) txt.Text = NoLimits ? "inf" : bulletsLeft.ToString();
-    if (selected)
+            public virtual void Update()
     {
-        bool isFiringInput = Input.GetMouseButton(0) || (mbt != null && mbt.btactive);
-        if (currentMode == fireMode.auto) {
-            if (isFiringInput) { fireSemi(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
+        if (Time.timeScale <= 0f) return;
+
+        bool allowMouse  = MobileInputBridge.AllowMouseShoot;
+        bool firePressed = (allowMouse && (Input.GetButton("Fire1") || Input.GetMouseButton(0))) || MobileInputBridge.FireHeld;
+        bool fireDown    = (allowMouse && (Input.GetButtonDown("Fire1") || Input.GetMouseButtonDown(0))) || MobileInputBridge.FireDown;
+        bool zoomDown    = (allowMouse && (Input.GetButtonDown("Fire2") || Input.GetMouseButtonDown(1))) || MobileInputBridge.ZoomDown;
+
+        if (firstMode == fireMode.semi)
+        {
+            if (firePressed) fireSemi();
         }
-        else if (Input.GetMouseButtonDown(0) || (mbt != null && mbt.btpress && !mbt.btactive)) {
-            if (currentMode == fireMode.semi) fireSemi();
-            else if (currentMode == fireMode.launcher) fireLauncher();
-            else if (currentMode == fireMode.burst) StartCoroutine(fireBurst());
-            if (CurrentAmmo > 0 || NoLimits) isFiring = true;
+        else if (firstMode == fireMode.burst)
+        {
+            if (fireDown) StartCoroutine(fireBurst());
         }
-    }
-    bool wantAim = Input.GetMouseButton(1) && selected && Time.timeScale > 0f;
-    if (wantAim)
-    {
-        if (!aiming) { aiming = true; curVect = aimPosition - transform.localPosition; }
-        if (mainCam != null) mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, targetFov, Time.deltaTime * 12f);
-    }
-    else
-    {
-        if (aiming) { aiming = false; curVect = hipPosition - transform.localPosition; }
-        if (mainCam != null) mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, 60f, Time.deltaTime * 12f);
-    }
-    if (mainCam == null && mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
-    if (weaponCam == null && weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
-    if (aiming) { maximumInaccuracy = maxInaccuracyAIM; baseInaccuracy = baseInaccuracyAIM; }
-    else { maximumInaccuracy = maxInaccuracyHIP; baseInaccuracy = baseInaccuracyHIP; }
-    if (player != null) {
-        Rigidbody rb = player.GetComponent<Rigidbody>();
-        if (rb != null) {
-            if (rb.velocity.magnitude > 3f) triggerTime += inaccuracyDecreaseOverTime;
-            if (!isFiring && rb.velocity.magnitude < 3f) triggerTime -= inaccuracyDecreaseOverTime;
+        else if (firstMode == fireMode.launcher)
+        {
+            if (fireDown) fireLauncher();
         }
+
+                aiming = MobileInputBridge.ZoomToggled || (allowMouse && Input.GetMouseButton(1));
     }
-    if (isFiring) triggerTime += inaccuracyIncreaseOverTime;
-    if (triggerTime > maximumInaccuracy) triggerTime = maximumInaccuracy;
-    if (triggerTime < baseInaccuracy) triggerTime = baseInaccuracy;
-    if (nextFireTime > Time.time) isFiring = false;
-    if (SwitchModePressed() && secondMode != fireMode.none && canSwicthMode && selected) {
-        if (currentMode != firstMode) StartCoroutine(FirstFireMode());
-        else StartCoroutine(SecondFireMode());
-    }
-}
+
+
 
     private bool SwitchModePressed() {
         if (switchModeButtonMissing) return false;
@@ -490,26 +467,31 @@ public class WeaponScriptNEW : MonoBehaviour
         }
     }
 
-        // Трассер из дула
-    Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
-    Vector3 start = position;
-    Transform muzzle = GetMuzzleTransform();
+        // --- БЛОК ТРАССЕРА ---
+        // Восстановлена переменная endPoint, которая вызывала ошибку "does not exist"
+        Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
 
-    if (muzzle != null)
-    {
-        GameObject weaponCamObj = GameObject.Find("Weapon Camera");
-        Camera weaponCamLocal = weaponCamObj != null ? weaponCamObj.GetComponent<Camera>() : null;
-        if (weaponCamLocal != null)
+        Vector3 tracerStart = position;
+        Transform muzzle = GetMuzzleTransform();
+
+        if (muzzle != null)
         {
-            Vector3 sp = weaponCamLocal.WorldToScreenPoint(muzzle.position);
-            sp.z = 0.85f;
-            start = cam.ScreenToWorldPoint(sp);
+            GameObject weaponCamObj = GameObject.Find("Weapon Camera");
+            Camera weaponCamLocal = weaponCamObj != null ? weaponCamObj.GetComponent<Camera>() : null;
+            if (weaponCamLocal != null)
+            {
+                Vector3 sp = weaponCamLocal.WorldToScreenPoint(muzzle.position);
+                sp.z = 0.85f;
+                tracerStart = cam.ScreenToWorldPoint(sp);
+            }
+            else
+            {
+                tracerStart = muzzle.position;
+            }
         }
-        else start = muzzle.position;
-    }
 
-    // ВОТ ЭТА СТРОКА ОТВЕЧАЕТ ЗА ТРАССЕР:
-    TracerRunner.Spawn(start, endPoint);
+        TracerRunner.Spawn(tracerStart, endPoint);
+        // ---------------------
 
     if (enemyHit) {
         yield return new WaitForSeconds(0.01f);

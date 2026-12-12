@@ -1038,6 +1038,9 @@ public class UIManager : MonoBehaviour
 
 	protected void PollMouse()
 	{
+if (float.IsInfinity(Input.mousePosition.x) || float.IsInfinity(Input.mousePosition.y) ||
+    float.IsNaN(Input.mousePosition.x) || float.IsNaN(Input.mousePosition.y))
+    return;
 		PollMouse(ref pointers[0, 0]);
 		for (int i = 1; i < uiCameras.Length; i++)
 		{

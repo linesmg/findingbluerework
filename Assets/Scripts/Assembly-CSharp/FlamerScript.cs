@@ -475,48 +475,15 @@ public class FlamerScript : MonoBehaviour
 		aiming = false;
 	}
 
-	public virtual void Update()
+		public virtual void Update()
 	{
 		if (selected && Time.timeScale > 0f)
 		{
-			bool fireHeld = Input.GetMouseButton(0) || (mbt != null && mbt.btactive);
+			bool fireHeld = (MobileInputBridge.AllowMouseShoot && Input.GetMouseButton(0)) || (mbt != null && mbt.btactive) || MobileInputBridge.FireHeld;
 			if (fireHeld)
 			{
 				Fire();
 			}
-			else
-			{
-				sprayOn = false;
-				if (sprayScript != null)
-				{
-					sprayScript.ToggleActive(false);
-				}
-				AudioSource src = GetComponent<AudioSource>();
-				if (src != null)
-				{
-					src.Stop();
-					src.loop = false;
-				}
-			}
-			// TODO: Multiplayer reload
-			// if (Input.GetButtonDown("Reload")) { StartCoroutine(Reload()); }
-		}
-
-		// Отключаем смещение рук к лицу при прицеливании — держим hipPosition
-		if (aiming)
-		{
-			aiming = false;
-			curVect = hipPosition - base.transform.localPosition;
-		}
-		base.transform.localPosition = hipPosition;
-
-		if (mainCamera != null && mainCamera.GetComponent<Camera>() != null)
-		{
-			mainCamera.GetComponent<Camera>().fieldOfView = 60f;
-		}
-		if (weaponCamera != null && weaponCamera.GetComponent<Camera>() != null)
-		{
-			weaponCamera.GetComponent<Camera>().fieldOfView = 50f;
 		}
 	}
 

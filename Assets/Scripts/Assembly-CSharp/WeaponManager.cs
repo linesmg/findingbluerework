@@ -382,22 +382,29 @@ public class WeaponManager : MonoBehaviour
             if (iconLasersword != null) iconLasersword.Hide(false);
         }
 
-        if (mbt != null && mbt.btpress4 && canSwitch)
+                if (((mbt != null && mbt.btpress4) || MobileInputBridge.SwitchNextDown) && canSwitch)
         {
             weaponToSelect++;
-            if (weaponToSelect == 1 && !eqmt1) weaponToSelect++;
-            if (weaponToSelect == 2 && !eqmt2) weaponToSelect++;
-            if (weaponToSelect == 3 && !eqmt3) weaponToSelect++;
-            if (weaponToSelect == 4 && !eqmt4) weaponToSelect++;
-            if (weaponToSelect == 5 && !eqmt5) weaponToSelect++;
-            if (weaponToSelect == 6 && !eqmt6) weaponToSelect++;
-            if (weaponToSelect == 7 && !eqmt7) weaponToSelect++;
-            if (weaponToSelect == 8 && !eqmt8) weaponToSelect++;
-            if (weaponToSelect == 9 && !eqmt9) weaponToSelect++;
-            if (weaponToSelect == 10 && !eqmt10) weaponToSelect++;
-            if (weaponToSelect > weaponsInUse.Length - 1) weaponToSelect = 0;
+            for (int step = 0; step < weaponsInUse.Length; step++)
+            {
+                if (weaponToSelect >= weaponsInUse.Length) weaponToSelect = 0;
+                if (OwnsSlot(weaponToSelect)) break;
+                weaponToSelect++;
+            }
             DeselectWeapon();
         }
+        if (MobileInputBridge.SwitchPrevDown && canSwitch)
+        {
+            weaponToSelect--;
+            for (int step = 0; step < weaponsInUse.Length; step++)
+            {
+                if (weaponToSelect < 0) weaponToSelect = weaponsInUse.Length - 1;
+                if (OwnsSlot(weaponToSelect)) break;
+                weaponToSelect--;
+            }
+            DeselectWeapon();
+        }
+
 
         Vector3 position = base.transform.parent.position;
         Vector3 direction = base.transform.TransformDirection(Vector3.forward);
@@ -416,7 +423,7 @@ public class WeaponManager : MonoBehaviour
 
                 if (canSwitch)
                 {
-                    if (!equipped && Input.GetKeyDown("e"))
+                    if (!equipped && Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
                     {
                         DropWeapon(weaponToDrop);
                         DeselectWeapon();
@@ -429,7 +436,7 @@ public class WeaponManager : MonoBehaviour
                         if (hit.collider != null && hit.collider.transform.parent != null)
                             UnityEngine.Object.Destroy(hit.collider.transform.parent.gameObject);
                     }
-                    else if (setElement == 8 && Input.GetKeyDown("e"))
+                    else if (setElement == 8 && Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
                     {
                         Pickup pickup2 = (Pickup)hit.transform.GetComponent("Pickup");
                         if (pickup2 != null) StartCoroutine(addStickGrenades(pickup2.amount));
@@ -455,7 +462,7 @@ public class WeaponManager : MonoBehaviour
                 {
                     notes = string.Empty;
                     textFromPickupScript = note;
-                    if (Input.GetKeyDown("e"))
+                    if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                     {
                         if (weaponScriptNEW.ammoMode == Ammo.Magazines)
                             weaponScriptNEW.magazines += pickup3.amount;
@@ -481,7 +488,7 @@ public class WeaponManager : MonoBehaviour
                 {
                     notes = string.Empty;
                     textFromPickupScript = note;
-                    if (Input.GetKeyDown("e"))
+                    if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                     {
                         sniperScript.magazines += pickup3.amount;
                         GetComponent<AudioSource>().clip = pickupSound;
@@ -503,7 +510,7 @@ public class WeaponManager : MonoBehaviour
                 {
                     notes = string.Empty;
                     textFromPickupScript = note;
-                    if (Input.GetKeyDown("e"))
+                    if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                     {
                         GetComponent<AudioSource>().clip = pickupSound;
                         GetComponent<AudioSource>().Play();
@@ -524,7 +531,7 @@ public class WeaponManager : MonoBehaviour
                 {
                     notes = string.Empty;
                     textFromPickupScript = note;
-                    if (Input.GetKeyDown("e"))
+                    if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                     {
                         weaponScriptNEW3.EnableProjectileRenderer();
                         GetComponent<AudioSource>().clip = pickupSound;
@@ -546,7 +553,7 @@ public class WeaponManager : MonoBehaviour
                 {
                     notes = string.Empty;
                     textFromPickupScript = note;
-                    if (Input.GetKeyDown("e"))
+                    if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                     {
                         shotGunScriptNEW.magazines += pickup3.amount;
                         GetComponent<AudioSource>().clip = pickupSound;
@@ -565,7 +572,7 @@ public class WeaponManager : MonoBehaviour
             {
                 textFromPickupScript = pickup3.AmmoInfo;
                 notes = string.Empty;
-                if (Input.GetKeyDown("e"))
+                if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown || MobileInputBridge.InteractDown)
                 {
                     GameObject gameObject = GameObject.Find("Player");
                     if (gameObject != null)
@@ -607,7 +614,7 @@ public class WeaponManager : MonoBehaviour
     public virtual IEnumerator addStickGrenades(int amount)
     {
         yield return new WaitForSeconds(0.5f);
-        
+
         if (weaponsInGame != null && weaponsInGame.Length > 8 && weaponsInGame[8] != null)
         {
             GrenadeScript stickGrenade = (GrenadeScript)weaponsInGame[8].gameObject.transform.GetComponent("GrenadeScript");

@@ -363,7 +363,7 @@ public class OptionsUI : MonoBehaviour
 
     public void ChangeGold(int delta)
     {
-        const string saveUrl = "file.es?encrypt=true&password=enMoney";
+        const string saveUrl = "file.es?tag=gold&encrypt=true&password=enMoney"; 
         int currentGold = ES2.Exists(saveUrl) ? ES2.Load<int>(saveUrl) : 0;
         currentGold = Mathf.Max(0, currentGold + delta);
         ES2.Save(currentGold, saveUrl);

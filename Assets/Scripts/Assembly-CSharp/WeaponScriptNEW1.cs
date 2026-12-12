@@ -1,4 +1,4 @@
-﻿// WeaponScriptNEW1.cs
+﻿﻿// WeaponScriptNEW1.cs
 using System;
 using System.Collections;
 using UnityEngine;
@@ -279,7 +279,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (item == null) AmmoInMag = bulletsPerMag;
     }
 
-    public virtual void Update()
+        public virtual void Update()
     {
         if (txt != null && txt.gameObject != null && txt.gameObject.activeInHierarchy)
         {
@@ -287,8 +287,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
             else                                txt.Text = NoLimits ? "inf" : string.Empty + AmmoInMag;
         }
 
-        bool firePressed = Input.GetMouseButtonDown(0);
-        bool fireHeld    = Input.GetMouseButton(0);
+        bool allowMouse  = MobileInputBridge.AllowMouseShoot;
+        bool firePressed = (allowMouse && Input.GetMouseButtonDown(0)) || MobileInputBridge.FireDown;
+        bool fireHeld    = (allowMouse && Input.GetMouseButton(0)) || MobileInputBridge.FireHeld;
         if (selected)
         {
             if (firePressed)
@@ -309,42 +310,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (!fireHeld && burstHeat > 0f)
             burstHeat = Mathf.MoveTowards(burstHeat, 0f, 1.8f * Time.deltaTime);
 
-        bool wantAim = Input.GetMouseButton(1) && selected && !reloading && !draw && Time.timeScale > 0f;
-        if (wantAim)
-        {
-            if (!aiming) { aiming = true; curVect = aimPosition - transform.localPosition; }
-            Camera cam = GetMainCamera();
-            if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, Time.deltaTime * 12f);
-        }
-        else
-        {
-            if (aiming) { aiming = false; curVect = hipPosition - transform.localPosition; }
-            Camera cam = GetMainCamera();
-            if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 60f, Time.deltaTime * 12f);
-        }
-
-        if (mainCam == null && mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
-        if (weaponCam == null && weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
-
-        if (aiming) { maximumInaccuracy = maxInaccuracyAIM; baseInaccuracy = baseInaccuracyAIM; }
-        else        { maximumInaccuracy = maxInaccuracyHIP; baseInaccuracy = baseInaccuracyHIP; }
-
-        if (playerBody == null && player != null) playerBody = player.GetComponent<Rigidbody>();
-        float speed = playerBody != null ? playerBody.velocity.magnitude : 0f;
-        if (speed > 3f) triggerTime += inaccuracyDecreaseOverTime;
-        if (isFiring)   triggerTime += inaccuracyIncreaseOverTime;
-        else if (speed < 3f) triggerTime -= inaccuracyDecreaseOverTime;
-
-        if (triggerTime > maximumInaccuracy) triggerTime = maximumInaccuracy;
-        if (triggerTime < baseInaccuracy)    triggerTime = baseInaccuracy;
-        if (nextFireTime > Time.time) isFiring = false;
-
-        if (Input.GetKeyDown(KeyCode.B) && secondMode != fireMode.none && canSwicthMode)
-        {
-            if (currentMode != firstMode) StartCoroutine(FirstFireMode());
-            else                          StartCoroutine(SecondFireMode());
-        }
+        bool wantAim = ((allowMouse && Input.GetMouseButton(1)) || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw && Time.timeScale > 0f;
     }
+
 
     // ============================================================
     //  ОТДАЧА: импульс передаётся в MouseLook, визуал — на kickGO

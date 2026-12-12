@@ -259,12 +259,15 @@ public class MeleeScriptFire : MonoBehaviour
         inAttack = false;
     }
 
-        public virtual void Update()
+            public virtual void Update()
     {
         if (Time.timeScale <= 0f) return;
         if (selected)
         {
-            if (Input.GetMouseButtonDown(0))
+            bool fireDown = (MobileInputBridge.AllowMouseShoot && (Input.GetButtonDown("Fire1") || Input.GetMouseButtonDown(0))) || MobileInputBridge.FireDown;
+            bool fireHeld = (MobileInputBridge.AllowMouseShoot && (Input.GetButton("Fire1") || Input.GetMouseButton(0))) || MobileInputBridge.FireHeld;
+
+            if (fireDown || fireHeld)
             {
                 StartCoroutine(MeleeAttack());
             }
@@ -275,6 +278,7 @@ public class MeleeScriptFire : MonoBehaviour
             }
         }
     }
+
 
 
     // Старый прицел отключён – используется единый белый прицел в CombatCanvas
