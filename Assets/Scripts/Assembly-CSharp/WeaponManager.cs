@@ -75,6 +75,7 @@ public class WeaponManager : MonoBehaviour
             if (item.weapon9 != 0) eqmt10 = true;
         }
 
+        // ВОЗВРАЩАЕМ БИТУ! Слот 0 - это всегда бита/кулаки.
         weaponToSelect = 0;
         DeselectWeapon();
     }
@@ -101,28 +102,300 @@ public class WeaponManager : MonoBehaviour
             }
         }
 
-        // ... (Блок скрытия/показа иконок UI оставляем без изменений, он у вас в порядке) ...
+        if (weaponToSelect == 0)
+        {
+            if (aimBtn != null) aimBtn.Hide(true);
+            if (nolimitIcon != null) nolimitIcon.Hide(true);
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 1 && eqmt1)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (item != null && item.weapon0 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet != null) txtBullet.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet != null) txtBullet.Hide(false);
+            }
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(false);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 2 && eqmt2)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (item != null && item.weapon1 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet2 != null) txtBullet2.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet2 != null) txtBullet2.Hide(false);
+            }
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(false);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 3 && eqmt3)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (item != null && item.weapon2 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet3 != null) txtBullet3.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet3 != null) txtBullet3.Hide(false);
+            }
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(false);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 4 && eqmt4)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (item != null && item.weapon3 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet4 != null) txtBullet4.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet4 != null) txtBullet4.Hide(false);
+            }
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(false);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 5 && eqmt5)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (item != null && item.weapon4 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet5 != null) txtBullet5.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet5 != null) txtBullet5.Hide(false);
+            }
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(false);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 6 && eqmt6)
+        {
+            if (aimBtn != null) aimBtn.Hide(true);
+            if (item != null && item.weapon5 == 1)
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(false);
+                if (txtBullet6 != null) txtBullet6.Hide(true);
+            }
+            else
+            {
+                if (nolimitIcon != null) nolimitIcon.Hide(true);
+                if (txtBullet6 != null) txtBullet6.Hide(false);
+            }
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(false);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 7 && eqmt7)
+        {
+            if (aimBtn != null) aimBtn.Hide(false);
+            if (nolimitIcon != null) nolimitIcon.Hide(false);
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(false);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 8 && eqmt8)
+        {
+            if (aimBtn != null) aimBtn.Hide(true);
+            if (nolimitIcon != null) nolimitIcon.Hide(false);
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(false);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 9 && eqmt9)
+        {
+            if (aimBtn != null) aimBtn.Hide(true);
+            if (nolimitIcon != null) nolimitIcon.Hide(false);
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(false);
+            if (iconLasersword != null) iconLasersword.Hide(true);
+        }
+        if (weaponToSelect == 10 && eqmt10)
+        {
+            if (aimBtn != null) aimBtn.Hide(true);
+            if (nolimitIcon != null) nolimitIcon.Hide(false);
+            if (txtBullet != null) txtBullet.Hide(true);
+            if (txtBullet2 != null) txtBullet2.Hide(true);
+            if (txtBullet3 != null) txtBullet3.Hide(true);
+            if (txtBullet4 != null) txtBullet4.Hide(true);
+            if (txtBullet5 != null) txtBullet5.Hide(true);
+            if (txtBullet6 != null) txtBullet6.Hide(true);
+            if (iconPistol != null) iconPistol.Hide(true);
+            if (iconAK47 != null) iconAK47.Hide(true);
+            if (iconShotgun != null) iconShotgun.Hide(true);
+            if (iconSniper != null) iconSniper.Hide(true);
+            if (iconRPG != null) iconRPG.Hide(true);
+            if (iconGrenade != null) iconGrenade.Hide(true);
+            if (iconFlamer != null) iconFlamer.Hide(true);
+            if (iconFiresword != null) iconFiresword.Hide(true);
+            if (iconIcesword != null) iconIcesword.Hide(true);
+            if (iconLasersword != null) iconLasersword.Hide(false);
+        }
 
-        if (((mbt != null && mbt.btpress4) || MobileInputBridge.SwitchNextDown) && canSwitch)
+        if (mbt != null && mbt.btpress4 && canSwitch)
         {
             weaponToSelect++;
-            for (int step = 0; step < weaponsInUse.Length; step++)
-            {
-                if (weaponToSelect >= weaponsInUse.Length) weaponToSelect = 0;
-                if (OwnsSlot(weaponToSelect)) break;
-                weaponToSelect++;
-            }
-            DeselectWeapon();
-        }
-        if (MobileInputBridge.SwitchPrevDown && canSwitch)
-        {
-            weaponToSelect--;
-            for (int step = 0; step < weaponsInUse.Length; step++)
-            {
-                if (weaponToSelect < 0) weaponToSelect = weaponsInUse.Length - 1;
-                if (OwnsSlot(weaponToSelect)) break;
-                weaponToSelect--;
-            }
+            if (weaponToSelect == 1 && !eqmt1) weaponToSelect++;
+            if (weaponToSelect == 2 && !eqmt2) weaponToSelect++;
+            if (weaponToSelect == 3 && !eqmt3) weaponToSelect++;
+            if (weaponToSelect == 4 && !eqmt4) weaponToSelect++;
+            if (weaponToSelect == 5 && !eqmt5) weaponToSelect++;
+            if (weaponToSelect == 6 && !eqmt6) weaponToSelect++;
+            if (weaponToSelect == 7 && !eqmt7) weaponToSelect++;
+            if (weaponToSelect == 8 && !eqmt8) weaponToSelect++;
+            if (weaponToSelect == 9 && !eqmt9) weaponToSelect++;
+            if (weaponToSelect == 10 && !eqmt10) weaponToSelect++;
+            if (weaponToSelect > weaponsInUse.Length - 1) weaponToSelect = 0;
             DeselectWeapon();
         }
 
@@ -131,7 +404,7 @@ public class WeaponManager : MonoBehaviour
 
         if (Physics.Raycast(position, direction, out hit, distance, layerMaskWeapon.value))
         {
-            WeaponIndex weaponIndex = hit.transform.GetComponent<WeaponIndex>();
+            WeaponIndex weaponIndex = (WeaponIndex)hit.transform.GetComponent("WeaponIndex");
             if (weaponIndex != null)
             {
                 setElement = weaponIndex.setWeapon;
@@ -143,22 +416,22 @@ public class WeaponManager : MonoBehaviour
 
                 if (canSwitch)
                 {
-                    if (!equipped && Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
+                    if (!equipped && Input.GetKeyDown("e"))
                     {
                         DropWeapon(weaponToDrop);
                         DeselectWeapon();
                         weaponsInUse[weaponToSelect] = weaponsInGame[setElement];
                         if (setElement == 8)
                         {
-                            Pickup pickup = hit.transform.GetComponent<Pickup>();
+                            Pickup pickup = (Pickup)hit.transform.GetComponent("Pickup");
                             if (pickup != null) StartCoroutine(addStickGrenades(pickup.amount));
                         }
                         if (hit.collider != null && hit.collider.transform.parent != null)
                             UnityEngine.Object.Destroy(hit.collider.transform.parent.gameObject);
                     }
-                    else if (setElement == 8 && Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
+                    else if (setElement == 8 && Input.GetKeyDown("e"))
                     {
-                        Pickup pickup2 = hit.transform.GetComponent<Pickup>();
+                        Pickup pickup2 = (Pickup)hit.transform.GetComponent("Pickup");
                         if (pickup2 != null) StartCoroutine(addStickGrenades(pickup2.amount));
                         if (hit.collider != null && hit.collider.transform.parent != null)
                             UnityEngine.Object.Destroy(hit.collider.transform.parent.gameObject);
@@ -168,134 +441,123 @@ public class WeaponManager : MonoBehaviour
         }
         else showWepGui = false;
 
-        // ИСПРАВЛЕННЫЙ БЛОК ПОДБОРА ПАТРОНОВ
         if (Physics.Raycast(position, direction, out hit, distance, layerMaskAmmo.value))
         {
             showAmmoGui = true;
             if (!hit.transform.CompareTag("Ammo")) return;
-            Pickup pickup3 = hit.transform.GetComponent<Pickup>();
+            Pickup pickup3 = (Pickup)hit.transform.GetComponent("Pickup");
             if (pickup3 == null) return;
 
-            if (weaponToSelect >= 0 && weaponToSelect < weaponsInUse.Length && weaponsInUse[weaponToSelect] != null)
+            if (pickup3.pickupType == PickupType.Magazines)
             {
-                GameObject currentWeapon = weaponsInUse[weaponToSelect];
-
-                if (pickup3.pickupType == PickupType.Magazines)
+                WeaponScriptNEW weaponScriptNEW = (WeaponScriptNEW)weaponsInUse[weaponToSelect].gameObject.transform.GetComponent("WeaponScriptNEW");
+                if (weaponScriptNEW != null && weaponScriptNEW.firstMode != fireMode.launcher)
                 {
-                    WeaponScriptNEW weaponScriptNEW = currentWeapon.GetComponent<WeaponScriptNEW>();
-                    if (weaponScriptNEW != null && weaponScriptNEW.firstMode != 3) // 3 - это Launcher
+                    notes = string.Empty;
+                    textFromPickupScript = note;
+                    if (Input.GetKeyDown("e"))
                     {
-                        notes = string.Empty;
-                        textFromPickupScript = note;
-                        if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
-                        {
-                            // ДОБАВЛЯЕМ ПАТРОНЫ В ITEMSTATUS НАПРЯМУЮ
-                            if (weaponScriptNEW.bulletsPerClip == 20 && item != null) item.a2 += pickup3.amount;
-                            else if (weaponScriptNEW.bulletsPerClip == 6 && item != null) item.a1 += pickup3.amount;
+                        if (weaponScriptNEW.ammoMode == Ammo.Magazines)
+                            weaponScriptNEW.magazines += pickup3.amount;
+                        else
+                            weaponScriptNEW.magazines += pickup3.amount * weaponScriptNEW.bulletsPerMag;
 
-                            GetComponent<AudioSource>().clip = pickupSound;
-                            GetComponent<AudioSource>().Play();
-                            UnityEngine.Object.Destroy(hit.collider.gameObject);
-                        }
-                    }
-                    else
-                    {
-                        textFromPickupScript = pickup3.AmmoInfo;
-                        notes = note2;
+                        GetComponent<AudioSource>().clip = pickupSound;
+                        GetComponent<AudioSource>().Play();
+                        UnityEngine.Object.Destroy(hit.collider.gameObject);
                     }
                 }
-
-                if (pickup3.pickupType == PickupType.SniperMagazines)
+                else
                 {
-                    SniperScript sniperScript = currentWeapon.GetComponent<SniperScript>();
-                    if (sniperScript != null)
-                    {
-                        notes = string.Empty;
-                        textFromPickupScript = note;
-                        if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
-                        {
-                            // Если у SniperScript есть свойство magazines, используем его (если нет - замените на item.aX)
-                            // sniperScript.magazines += pickup3.amount;
+                    textFromPickupScript = pickup3.AmmoInfo;
+                    notes = note2;
+                }
+            }
 
-                            GetComponent<AudioSource>().clip = pickupSound;
-                            GetComponent<AudioSource>().Play();
-                            UnityEngine.Object.Destroy(hit.collider.gameObject);
-                        }
-                    }
-                    else
+            if (pickup3.pickupType == PickupType.SniperMagazines)
+            {
+                SniperScript sniperScript = (SniperScript)weaponsInUse[weaponToSelect].gameObject.transform.GetComponent("SniperScript");
+                if (sniperScript != null)
+                {
+                    notes = string.Empty;
+                    textFromPickupScript = note;
+                    if (Input.GetKeyDown("e"))
                     {
-                        textFromPickupScript = pickup3.AmmoInfo;
-                        notes = note2;
+                        sniperScript.magazines += pickup3.amount;
+                        GetComponent<AudioSource>().clip = pickupSound;
+                        GetComponent<AudioSource>().Play();
+                        UnityEngine.Object.Destroy(hit.collider.gameObject);
                     }
                 }
-
-                if (pickup3.pickupType == PickupType.Projectiles)
+                else
                 {
-                    WeaponScriptNEW weaponScriptNEW2 = currentWeapon.GetComponent<WeaponScriptNEW>();
-                    if (weaponScriptNEW2 != null && weaponScriptNEW2.secondMode == 3) // 3 - это Launcher
+                    textFromPickupScript = pickup3.AmmoInfo;
+                    notes = note2;
+                }
+            }
+
+            if (pickup3.pickupType == PickupType.Projectiles)
+            {
+                WeaponScriptNEW weaponScriptNEW2 = (WeaponScriptNEW)weaponsInUse[weaponToSelect].gameObject.transform.GetComponent("WeaponScriptNEW");
+                if (weaponScriptNEW2 != null && weaponScriptNEW2.secondMode == fireMode.launcher)
+                {
+                    notes = string.Empty;
+                    textFromPickupScript = note;
+                    if (Input.GetKeyDown("e"))
                     {
-                        notes = string.Empty;
-                        textFromPickupScript = note;
-                        if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
-                        {
-                            GetComponent<AudioSource>().clip = pickupSound;
-                            GetComponent<AudioSource>().Play();
-                            UnityEngine.Object.Destroy(hit.collider.gameObject);
-                        }
-                    }
-                    else
-                    {
-                        textFromPickupScript = pickup3.AmmoInfo;
-                        notes = note2;
+                        GetComponent<AudioSource>().clip = pickupSound;
+                        GetComponent<AudioSource>().Play();
+                        UnityEngine.Object.Destroy(hit.collider.gameObject);
                     }
                 }
-
-                if (pickup3.pickupType == PickupType.Rockets)
+                else
                 {
-                    WeaponScriptNEW weaponScriptNEW3 = currentWeapon.GetComponent<WeaponScriptNEW>();
-                    if (weaponScriptNEW3 != null && weaponScriptNEW3.firstMode == 3) // 3 - это Launcher
-                    {
-                        notes = string.Empty;
-                        textFromPickupScript = note;
-                        if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
-                        {
-                            // В вашем WeaponScriptNEW нет метода EnableProjectileRenderer,
-                            // поэтому либо добавьте его туда, либо просто выдавайте патроны.
+                    textFromPickupScript = pickup3.AmmoInfo;
+                    notes = note2;
+                }
+            }
 
-                            GetComponent<AudioSource>().clip = pickupSound;
-                            GetComponent<AudioSource>().Play();
-                            UnityEngine.Object.Destroy(hit.collider.gameObject);
-                        }
-                    }
-                    else
+            if (pickup3.pickupType == PickupType.Rockets)
+            {
+                WeaponScriptNEW weaponScriptNEW3 = (WeaponScriptNEW)weaponsInUse[weaponToSelect].gameObject.transform.GetComponent("WeaponScriptNEW");
+                if (weaponScriptNEW3 != null && weaponScriptNEW3.firstMode == fireMode.launcher)
+                {
+                    notes = string.Empty;
+                    textFromPickupScript = note;
+                    if (Input.GetKeyDown("e"))
                     {
-                        textFromPickupScript = pickup3.AmmoInfo;
-                        notes = note2;
+                        weaponScriptNEW3.EnableProjectileRenderer();
+                        GetComponent<AudioSource>().clip = pickupSound;
+                        GetComponent<AudioSource>().Play();
+                        UnityEngine.Object.Destroy(hit.collider.gameObject);
                     }
                 }
-
-                if (pickup3.pickupType == PickupType.Shells)
+                else
                 {
-                    ShotGunScriptNEW shotGunScriptNEW = currentWeapon.GetComponent<ShotGunScriptNEW>();
-                    if (shotGunScriptNEW != null)
-                    {
-                        notes = string.Empty;
-                        textFromPickupScript = note;
-                        if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
-                        {
-                            // ДОБАВЛЯЕМ ПАТРОНЫ ДРОБОВИКА (a3)
-                            if (item != null) item.a3 += pickup3.amount;
+                    textFromPickupScript = pickup3.AmmoInfo;
+                    notes = note2;
+                }
+            }
 
-                            GetComponent<AudioSource>().clip = pickupSound;
-                            GetComponent<AudioSource>().Play();
-                            UnityEngine.Object.Destroy(hit.collider.gameObject);
-                        }
-                    }
-                    else
+            if (pickup3.pickupType == PickupType.Shells)
+            {
+                ShotGunScriptNEW shotGunScriptNEW = (ShotGunScriptNEW)weaponsInUse[weaponToSelect].gameObject.transform.GetComponent("ShotGunScriptNEW");
+                if (shotGunScriptNEW != null)
+                {
+                    notes = string.Empty;
+                    textFromPickupScript = note;
+                    if (Input.GetKeyDown("e"))
                     {
-                        textFromPickupScript = pickup3.AmmoInfo;
-                        notes = note2;
+                        shotGunScriptNEW.magazines += pickup3.amount;
+                        GetComponent<AudioSource>().clip = pickupSound;
+                        GetComponent<AudioSource>().Play();
+                        UnityEngine.Object.Destroy(hit.collider.gameObject);
                     }
+                }
+                else
+                {
+                    textFromPickupScript = pickup3.AmmoInfo;
+                    notes = note2;
                 }
             }
 
@@ -303,12 +565,12 @@ public class WeaponManager : MonoBehaviour
             {
                 textFromPickupScript = pickup3.AmmoInfo;
                 notes = string.Empty;
-                if (Input.GetKeyDown(KeyCode.E) || MobileInputBridge.InteractDown)
+                if (Input.GetKeyDown("e"))
                 {
                     GameObject gameObject = GameObject.Find("Player");
                     if (gameObject != null)
                     {
-                        PlayerDamageNew playerDamageNew = gameObject.GetComponent<PlayerDamageNew>();
+                        PlayerDamageNew playerDamageNew = (PlayerDamageNew)gameObject.gameObject.transform.GetComponent("PlayerDamageNew");
                         if (playerDamageNew != null)
                             playerDamageNew.hitPoints += pickup3.amount;
                     }
@@ -345,10 +607,10 @@ public class WeaponManager : MonoBehaviour
     public virtual IEnumerator addStickGrenades(int amount)
     {
         yield return new WaitForSeconds(0.5f);
-
+        
         if (weaponsInGame != null && weaponsInGame.Length > 8 && weaponsInGame[8] != null)
         {
-            GrenadeScript stickGrenade = weaponsInGame[8].GetComponent<GrenadeScript>();
+            GrenadeScript stickGrenade = (GrenadeScript)weaponsInGame[8].gameObject.transform.GetComponent("GrenadeScript");
             if (stickGrenade != null)
             {
                 StartCoroutine(stickGrenade.DrawWeapon());
@@ -358,25 +620,22 @@ public class WeaponManager : MonoBehaviour
 
     public virtual void OnGUI()
     {
-        if (mySkin != null && mySkin.customStyles.Length > 0)
+        GUI.skin = mySkin;
+        GUIStyle style = mySkin.customStyles[0];
+        if (showWepGui)
         {
-            GUI.skin = mySkin;
-            GUIStyle style = mySkin.customStyles[0];
-            if (showWepGui)
+            if (!equipped)
             {
-                if (!equipped)
-                {
-                    GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 100f), "Press key << E >> to pickup weapon", style);
-                }
-                else
-                {
-                    GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 100f), "Weapon is already equipped");
-                }
+                GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 100f), "Press key << E >> to pickup weapon", style);
             }
-            if (showAmmoGui)
+            else
             {
-                GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 200f), notes + "\n" + textFromPickupScript, style);
+                GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 100f), "Weapon is already equipped");
             }
+        }
+        if (showAmmoGui)
+        {
+            GUI.Label(new Rect(Screen.width - Screen.width / 1.7f, Screen.height - Screen.height / 1.4f, 800f, 200f), notes + "\n" + textFromPickupScript, style);
         }
     }
 
@@ -452,13 +711,7 @@ public class WeaponManager : MonoBehaviour
 
     public virtual void SelectWeapon(int i)
     {
-        if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
-        {
-            canSwitch = true;
-            return;
-        }
-
-        GameObject wCamObj = GameObject.Find("Weapon Camera");
+                GameObject wCamObj = GameObject.Find("Weapon Camera");
         Camera wCam = wCamObj != null ? wCamObj.GetComponent<Camera>() : null;
         if (wCam != null)
         {
@@ -468,6 +721,7 @@ public class WeaponManager : MonoBehaviour
             }
         }
 
+                // Сбрасываем общий узел WeaponAnim, чтобы пистолет и бита не застревали в позе калаша
         Transform cur = weaponsInUse[i].transform.parent;
         while (cur != null)
         {
@@ -487,7 +741,14 @@ public class WeaponManager : MonoBehaviour
             cur = cur.parent;
         }
 
-        bool isAk = weaponsInUse[i].name.ToLower().Contains("ak47");
+
+if (i < 0 || i >= weaponsInUse.Length || weaponsInUse[i] == null)
+        {
+            canSwitch = true;
+            return;
+        }
+
+                bool isAk = weaponsInUse[i].name.ToLower().Contains("ak47");
         foreach (Transform child in weaponsInUse[i].GetComponentsInChildren<Transform>(true))
         {
             if (child == null) continue;
@@ -498,6 +759,7 @@ public class WeaponManager : MonoBehaviour
                 child.gameObject.SetActive(true);
         }
 
+        // Смещаем АК-47 чуть правее (+0.2) и ниже (-0.08), чтобы не перекрывал центр экрана
         if (weaponsInUse[i].name.ToLower().Contains("ak47"))
         {
             Transform scar = weaponsInUse[i].transform.Find("Scar");
@@ -507,6 +769,8 @@ public class WeaponManager : MonoBehaviour
             }
         }
 
+
+        // Если активна Weapon Camera — принудительно выставляем слой Player
         GameObject weaponCamObj = GameObject.Find("Weapon Camera");
         if (weaponCamObj != null && weaponCamObj.activeInHierarchy)
         {
@@ -527,19 +791,18 @@ public class WeaponManager : MonoBehaviour
 
         weaponsInUse[i].gameObject.SendMessage("DrawWeapon", SendMessageOptions.DontRequireReceiver);
 
-        WeaponIndex weaponIndex = weaponsInUse[i].gameObject.transform.GetComponent<WeaponIndex>();
+        WeaponIndex weaponIndex = (WeaponIndex)weaponsInUse[i].gameObject.transform.GetComponent("WeaponIndex");
         if (weaponIndex != null) weaponToDrop = weaponIndex.setWeapon;
     }
 
-        public virtual void DropWeapon(int index)
+    public virtual void DropWeapon(int index)
     {
         for (int i = 0; i < worldModels.Length; i++)
         {
             if (i == index && worldModels[i] != null)
             {
                 Rigidbody rigidbody = UnityEngine.Object.Instantiate(worldModels[i], dropPosition.transform.position, dropPosition.transform.rotation);
-                // Вот исправленная строка:
-                rigidbody.AddRelativeForce(0f, 50f, UnityEngine.Random.Range(100, 200), ForceMode.Impulse);
+                rigidbody.AddRelativeForce(0f, 50f, UnityEngine.Random.Range(100, 200));
             }
         }
     }
