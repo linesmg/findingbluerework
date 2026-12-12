@@ -104,25 +104,33 @@ public class MeleeScript : MonoBehaviour
         StartCoroutine(MeleeAttackHit());
     }
 
-    public virtual IEnumerator MeleeAttackHit()
+        public virtual IEnumerator MeleeAttackHit()
     {
-        Camera cam = Camera.main;
+        Camera cam = GetMainCamera();
         Vector3 rayPos = cam != null ? cam.transform.position : transform.position;
         Vector3 direction = cam != null ? cam.transform.forward : transform.forward;
         int meleeMask = layerMask.value | 1 | (1 << LayerMask.NameToLayer("TransparentFX"));
         float reach = Mathf.Max(meleeAttackRange, 3.8f);
 
-        if (Physics.SphereCast(rayPos, 0.35f, direction, out RaycastHit hit, reach, meleeMask))
+        RaycastHit[] hits = Physics.SphereCastAll(rayPos, 0.35f, direction, reach, meleeMask, QueryTriggerInteraction.Collide);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        bool hitWallOrProp = false;
+        for (int i = 0; i < hits.Length; i++)
         {
-            if (hit.transform.root != transform.root && hit.distance <= reach)
+            RaycastHit hit = hits[i];
+            if (hit.collider == null || hit.transform.root == transform.root) continue;
+
+            if (hit.rigidbody != null)
+                hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
+
+            string tag = hit.transform.tag;
+            if (!hitWallOrProp && !hit.collider.isTrigger)
             {
+                hitWallOrProp = true;
                 Vector3 contact = hit.point;
                 Quaternion rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
 
-                if (hit.rigidbody != null)
-                    hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
-
-                string tag = hit.transform.tag;
                 if (tag == "Wood")
                 {
                     SpawnHitDecal(meleeHitWood, hit);
@@ -138,14 +146,29 @@ public class MeleeScript : MonoBehaviour
                     SpawnHitDecal(meleeHitUntagged, hit);
                     PlaySlashSound();
                 }
-
-                hit.collider.SendMessageUpwards("ApplyDamage", meleeDamage, SendMessageOptions.DontRequireReceiver);
             }
+
+            hit.collider.SendMessageUpwards("ApplyDamage", meleeDamage, SendMessageOptions.DontRequireReceiver);
+
+            if (!hit.collider.isTrigger && tag != "Enemy")
+                break;
         }
 
         yield return new WaitForSeconds(0.5f);
         inAttack = false;
     }
+
+    private Camera GetMainCamera()
+    {
+        if (Camera.main != null && Camera.main.gameObject.activeInHierarchy) return Camera.main;
+        foreach (Camera c in FindObjectsOfType<Camera>())
+        {
+            if (c != null && c.gameObject.activeInHierarchy && !c.name.Contains("Weapon") && !c.name.Contains("UI"))
+                return c;
+        }
+        return null;
+    }
+
 
     private void SpawnHitDecal(GameObject prefab, RaycastHit hit)
     {

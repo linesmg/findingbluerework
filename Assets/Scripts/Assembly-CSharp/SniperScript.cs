@@ -1,4 +1,4 @@
-﻿// SniperScript.cs
+﻿﻿// SniperScript.cs
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -177,10 +177,15 @@ public virtual void Update()
     if (!Application.isPlaying) return;
     bulletsLeft = CurrentAmmo; if (txt != null) txt.Text = NoLimits ? "inf" : bulletsLeft.ToString();
     if (!selected) return;
-    if (Mode == FireMode.semi && Input.GetMouseButtonDown(0)) { fireSniper(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
-    if (Mode == FireMode.auto && Input.GetMouseButton(0)) { fireSniper(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
+        bool allowMouse = MobileInputBridge.AllowMouseShoot;
+    bool fireDown = (allowMouse && Input.GetMouseButtonDown(0)) || MobileInputBridge.FireDown;
+    bool fireHeld = (allowMouse && Input.GetMouseButton(0)) || MobileInputBridge.FireHeld;
+
+    if (Mode == FireMode.semi && fireDown) { fireSniper(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
+    if (Mode == FireMode.auto && fireHeld) { fireSniper(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
     bool isRunning = IsRunPressed();
-    bool wantsAim = Input.GetMouseButton(1) && !isRunning && !reloading && !draw;
+    bool wantsAim = ((allowMouse && Input.GetMouseButton(1)) || MobileInputBridge.ZoomToggled) && !isRunning && !reloading && !draw;
+
     if (wantsAim)
     {
         if (!aiming) { aiming = true; curVect = aimPosition - transform.localPosition; scopeTime = Time.time + aimSpeed; }
@@ -259,9 +264,9 @@ public virtual IEnumerator fireOneBullet()
     UnityEngine.Random.Range(-spreadAmt, spreadAmt), 0f);
     Vector3 dirFromBarrel = (cam.transform.forward + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
     dirFromBarrel = (dirFromBarrel + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
-    Vector3 contact = Vector3.zero; 
-    Quaternion rotation = Quaternion.identity; 
-    bool enemyHit = false; 
+    Vector3 contact = Vector3.zero;
+    Quaternion rotation = Quaternion.identity;
+    bool enemyHit = false;
             Vector3 rayOrigin = cam.transform.position + cam.transform.forward * 0.35f;
     RaycastHit hit;
     bool hitSolid = Physics.Raycast(rayOrigin, dirFromBarrel, out hit, range, layerMask.value, QueryTriggerInteraction.Ignore);
@@ -278,26 +283,26 @@ public virtual IEnumerator fireOneBullet()
     if (hitSolid)
     {
     {
-        contact = hit.point + hit.normal * 0.015f; 
+        contact = hit.point + hit.normal * 0.015f;
         rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
-        if (hit.rigidbody != null && hit.transform.tag != "Player") 
+        if (hit.rigidbody != null && hit.transform.tag != "Player")
             hit.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit.point);
         if (hit.collider != null && hit.transform.tag != "Player")
             hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
 
-        string tag = hit.transform.tag; 
+        string tag = hit.transform.tag;
         GameObject decal = null;
-        if (tag == "Untagged") decal = untagged; 
-        else if (tag == "Concrete") decal = Concrete; 
-        else if (tag == "Wood") decal = Wood; 
-        else if (tag == "Metal" || tag == "Vehicle") decal = Metal; 
+        if (tag == "Untagged") decal = untagged;
+        else if (tag == "Concrete") decal = Concrete;
+        else if (tag == "Wood") decal = Wood;
+        else if (tag == "Metal" || tag == "Vehicle") decal = Metal;
         else if (tag == "Dirt") decal = Dirt;
-        if (decal != null) { 
-            GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation); 
-            hole.transform.parent = hit.transform; 
+        if (decal != null) {
+            GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation);
+            hole.transform.parent = hit.transform;
         }
-        else if (tag == "Enemy") { 
-            enemyHit = true; 
+        else if (tag == "Enemy") {
+            enemyHit = true;
         }
     }
     }
@@ -319,19 +324,19 @@ public virtual IEnumerator fireOneBullet()
     }
     StartCoroutine(SpawnBulletTracer(start, endPoint));
 
-    if (enemyHit) { 
-        yield return new WaitForSeconds(0.02f); 
-        if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation); 
-        RaycastHit hit2; 
-        if (Physics.Raycast(barrelPos, dirFromBarrel, out hit2, range, layerMask.value) && hit2.rigidbody != null) 
-            hit2.rigidbody.AddForceAtPosition(Mathf.Min(force, 850f) * dirFromBarrel, hit2.point); 
+    if (enemyHit) {
+        yield return new WaitForSeconds(0.02f);
+        if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation);
+        RaycastHit hit2;
+        if (Physics.Raycast(barrelPos, dirFromBarrel, out hit2, range, layerMask.value) && hit2.rigidbody != null)
+            hit2.rigidbody.AddForceAtPosition(Mathf.Min(force, 850f) * dirFromBarrel, hit2.point);
     }
     if (SoundOn) PlayAudioClip(soundFire, transform.position, 0.7f);
-    m_LastFrameShot = Time.frameCount; 
+    m_LastFrameShot = Time.frameCount;
     PlayWeaponAnimation("sniperFire", true);
-    if (item != null && !NoLimits) { 
-        item.a4 = Mathf.Max(0, item.a4 - 1); 
-        bulletsLeft = item.a4; 
+    if (item != null && !NoLimits) {
+        item.a4 = Mathf.Max(0, item.a4 - 1);
+        bulletsLeft = item.a4;
     }
     KickBack();
 }
@@ -428,9 +433,9 @@ public virtual IEnumerator DrawWeapon()
     PlayWeaponAnimation("Draw", true); yield return new WaitForSeconds(Mathf.Max(0.01f, drawTime));
     draw = false; reloading = false; selected = true;
 }
-public virtual void Deselect() { ResetWeaponState(); }
-public virtual void KickBack() { 
-    if (kickGO != null) kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f)); 
+public virtual void Deselect() { MobileInputBridge.ZoomToggled = false; ResetWeaponState(); }
+public virtual void KickBack() {
+    if (kickGO != null) kickGO.localRotation = Quaternion.Euler(kickGO.localRotation.eulerAngles - new Vector3(kickUpside, UnityEngine.Random.Range(0f - kickSideways, kickSideways), 0f));
 }
 public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume) { if (clip == null) return null; GameObject go = new GameObject("One shot audio"); go.transform.position = position; AudioSource audioSource = go.AddComponent<AudioSource>(); audioSource.clip = clip; audioSource.volume = volume; audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f); audioSource.Play(); UnityEngine.Object.Destroy(go, clip.length); return audioSource; }
 private static AnimationState FindState(Animation anim, string clipName) { if (anim == null || string.IsNullOrEmpty(clipName)) return null; if (anim[clipName] != null) return anim[clipName]; foreach (AnimationState s in anim) { if (s.name.StartsWith(clipName, StringComparison.OrdinalIgnoreCase)) return s; } return null; }

@@ -52,7 +52,7 @@ public class MobileControlsUI : MonoBehaviour
         stickBg.anchorMax = Vector2.zero;
         stickBg.pivot = new Vector2(0.5f, 0.5f);
         stickBg.sizeDelta = new Vector2(220f, 220f);
-        stickBg.anchoredPosition = new Vector2(220f, 220f);
+        stickBg.anchoredPosition = new Vector2(230f, 250f);
         Image bgImg = bgGo.GetComponent<Image>();
         bgImg.sprite = GetCircleSprite();
         bgImg.color = new Color(1f, 1f, 1f, 0.16f);
@@ -70,42 +70,42 @@ public class MobileControlsUI : MonoBehaviour
         knobImg.color = new Color(1f, 1f, 1f, 0.55f);
         knobImg.raycastTarget = false;
 
-        // FIRE
-        fireBtnRect = CreateActionButton("Btn_Fire", "FIRE", new Vector2(-210f, 210f), new Vector2(165f, 165f), new Color(0.95f, 0.28f, 0.28f, 0.48f), null, null, out _);
+                // FIRE
+        fireBtnRect = CreateActionButton("Btn_Fire", "FIRE", new Vector2(-210f, 300f), new Vector2(165f, 165f), new Color(0.95f, 0.28f, 0.28f, 0.48f), null, null, out _);
 
         // JUMP
-        CreateActionButton("Btn_Jump", "JUMP", new Vector2(-410f, 155f), new Vector2(115f, 115f), new Color(1f, 1f, 1f, 0.24f),
+        CreateActionButton("Btn_Jump", "JUMP", new Vector2(-415f, 240f), new Vector2(115f, 115f), new Color(1f, 1f, 1f, 0.24f),
             () => { MobileInputBridge.JumpDown = true; MobileInputBridge.JumpHeld = true; },
             () => { MobileInputBridge.JumpHeld = false; }, out _);
 
-        // CROUCH (Перенесена выше и левее)
-        CreateActionButton("Btn_Crouch", "CROUCH", new Vector2(-480f, 280f), new Vector2(100f, 100f), new Color(0.5f, 0.5f, 1f, 0.24f),
+        // CROUCH
+        CreateActionButton("Btn_Crouch", "CROUCH", new Vector2(-490f, 375f), new Vector2(105f, 105f), new Color(0.5f, 0.5f, 1f, 0.24f),
             () => { MobileInputBridge.CrouchHeld = true; MobileInputBridge.CrouchToggled = !MobileInputBridge.CrouchToggled; },
             () => { MobileInputBridge.CrouchHeld = false; }, out _);
 
         // AIM
-        CreateActionButton("Btn_Aim", "AIM", new Vector2(-380f, 320f), new Vector2(105f, 105f), new Color(0.22f, 0.62f, 1f, 0.32f),
+        CreateActionButton("Btn_Aim", "AIM", new Vector2(-375f, 415f), new Vector2(105f, 105f), new Color(0.22f, 0.62f, 1f, 0.32f),
             () =>
             {
                 MobileInputBridge.ZoomDown = true;
                 MobileInputBridge.ZoomToggled = !MobileInputBridge.ZoomToggled;
-                Debug.Log("AIM pressed! Toggled: " + MobileInputBridge.ZoomToggled);
             }, null, out aimBtnImage);
 
         // USE
-        CreateActionButton("Btn_Use", "USE", new Vector2(-210f, 405f), new Vector2(95f, 95f), new Color(0.25f, 0.85f, 0.45f, 0.35f),
+        CreateActionButton("Btn_Use", "USE", new Vector2(-210f, 495f), new Vector2(95f, 95f), new Color(0.25f, 0.85f, 0.45f, 0.35f),
             () =>
             {
                 MobileInputBridge.InteractDown = true;
                 TriggerMobileInteract();
             }, null, out _);
 
-        // ПЕРЕКЛЮЧЕНИЕ ОРУЖИЯ
-        CreateActionButton("Btn_PrevWep", "<", new Vector2(-230f, -150f), new Vector2(85f, 75f), new Color(1f, 1f, 1f, 0.22f),
+        // ПЕРЕКЛЮЧЕНИЕ ОРУЖИЯ (опущено чуть ниже)
+        CreateActionButton("Btn_PrevWep", "<", new Vector2(-235f, -230f), new Vector2(90f, 80f), new Color(1f, 1f, 1f, 0.22f),
             () => { MobileInputBridge.SwitchPrevDown = true; }, null, out _, true);
 
-        CreateActionButton("Btn_NextWep", ">", new Vector2(-125f, -150f), new Vector2(85f, 75f), new Color(1f, 1f, 1f, 0.22f),
+        CreateActionButton("Btn_NextWep", ">", new Vector2(-125f, -230f), new Vector2(90f, 80f), new Color(1f, 1f, 1f, 0.22f),
             () => { MobileInputBridge.SwitchNextDown = true; }, null, out _, true);
+
     }
 
     private RectTransform CreateActionButton(string name, string label, Vector2 anchoredPos, Vector2 size, Color color, System.Action onDown, System.Action onUp, out Image outImg, bool topAnchor = false)
@@ -280,7 +280,7 @@ public class MobileControlsUI : MonoBehaviour
                 MobileInputBridge.MoveY = 0f;
                 MobileInputBridge.IsRunning = false;
                 if (stickKnob != null) stickKnob.anchoredPosition = Vector2.zero;
-                if (stickBg != null) stickBg.anchoredPosition = new Vector2(220f, 220f);
+                if (stickBg != null) stickBg.anchoredPosition = new Vector2(230f, 250f);
             }
             else if (id == lookFingerId)
             {

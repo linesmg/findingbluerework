@@ -1,4 +1,4 @@
-﻿// WeaponScriptNEW.cs
+﻿﻿// WeaponScriptNEW.cs
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -308,20 +308,24 @@ public class WeaponScriptNEW : MonoBehaviour
     if (!Application.isPlaying) return;
     bulletsLeft = CurrentAmmo;
     if (txt != null) txt.Text = NoLimits ? "inf" : bulletsLeft.ToString();
-    if (selected)
+        bool allowMouse = MobileInputBridge.AllowMouseShoot;
+    if (selected && Time.timeScale > 0f)
     {
-        bool isFiringInput = Input.GetMouseButton(0) || (mbt != null && mbt.btactive);
+        bool isFiringInput = (allowMouse && Input.GetMouseButton(0)) || MobileInputBridge.FireHeld || (mbt != null && mbt.btactive);
+        bool isFiringDown  = (allowMouse && Input.GetMouseButtonDown(0)) || MobileInputBridge.FireDown || (mbt != null && mbt.btpress && !mbt.btactive);
+
         if (currentMode == fireMode.auto) {
             if (isFiringInput) { fireSemi(); if (CurrentAmmo > 0 || NoLimits) isFiring = true; }
         }
-        else if (Input.GetMouseButtonDown(0) || (mbt != null && mbt.btpress && !mbt.btactive)) {
+        else if (isFiringDown) {
             if (currentMode == fireMode.semi) fireSemi();
             else if (currentMode == fireMode.launcher) fireLauncher();
             else if (currentMode == fireMode.burst) StartCoroutine(fireBurst());
             if (CurrentAmmo > 0 || NoLimits) isFiring = true;
         }
     }
-    bool wantAim = Input.GetMouseButton(1) && selected && Time.timeScale > 0f;
+    bool wantAim = ((allowMouse && Input.GetMouseButton(1)) || MobileInputBridge.ZoomToggled) && selected && Time.timeScale > 0f;
+
     if (wantAim)
     {
         if (!aiming) { aiming = true; curVect = aimPosition - transform.localPosition; }
@@ -662,6 +666,7 @@ public class WeaponScriptNEW : MonoBehaviour
     }
     public virtual void Deselect()
     {
+        MobileInputBridge.ZoomToggled = false;
         ResetWeaponState();
         selected = false;
         transform.localPosition = (hipPosition != Vector3.zero) ? hipPosition : startLocalPosition;

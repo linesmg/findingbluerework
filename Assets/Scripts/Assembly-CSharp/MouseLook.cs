@@ -1,4 +1,3 @@
-// MouseLook.cs (полная версия)
 using UnityEngine;
 
 public class MouseLook : MonoBehaviour
@@ -28,6 +27,18 @@ public class MouseLook : MonoBehaviour
 
     private void Awake()
     {
+        // Если скрипт висит на Player или Weapon Camera, а не на Main Camera — выключаем дубликат,
+        // чтобы сенса не удваивалась на сценах s12+
+        Camera cam = GetComponent<Camera>();
+        if (cam == null || !cam.CompareTag("MainCamera"))
+        {
+            enabled = false;
+            return;
+        }
+
+        // Единая базовая чувствительность для всех сцен (игнорируем кривые числа из старых префабов)
+        baseSensitivity = 2.0f;
+
         if (playerBody == null)
         {
             RigidController rc = GetComponentInParent<RigidController>();
@@ -39,14 +50,7 @@ public class MouseLook : MonoBehaviour
             }
         }
 
-        Camera cam = GetComponent<Camera>();
-        if (cam == null) cam = GetComponentInChildren<Camera>();
-        if (cam != null) cameraTransform = cam.transform;
-        else if (cameraTransform == null)
-        {
-            GameObject camObj = GameObject.Find("Main Camera");
-            if (camObj != null) cameraTransform = camObj.transform;
-        }
+        cameraTransform = cam.transform;
 
         if (playerBody != null)
         {
@@ -64,12 +68,13 @@ public class MouseLook : MonoBehaviour
 
     private void OnEnable()
     {
+        if (!enabled) return;
         LockCursorIfPlaying();
     }
 
     private void OnApplicationFocus(bool hasFocus)
     {
-        if (hasFocus) LockCursorIfPlaying();
+        if (hasFocus && enabled) LockCursorIfPlaying();
     }
 
     public void AddRecoil(float pitchUp, float yawRight)
@@ -92,9 +97,6 @@ public class MouseLook : MonoBehaviour
 
     private void Update()
     {
-        Camera cam = GetComponent<Camera>();
-        if (cam != null && !cam.CompareTag("MainCamera")) return;
-
         bool mobileLook = MobileInputBridge.IsMobileUIActive || Input.touchCount > 0;
         LockCursorIfPlaying(mobileLook);
 
@@ -159,7 +161,6 @@ public class MouseLook : MonoBehaviour
         if (cameraTransform != null)
             cameraTransform.localRotation = Quaternion.Euler(finalPitch, 0f, 0f);
 
-        // --- ВАЖНО: ОБНУЛЯЕМ ДЕЛЬТУ ПОСЛЕ ТОГО, КАК ПОВЕРНУЛИ КАМЕРУ ---
         if (mobileLook)
         {
             MobileInputBridge.LookDeltaX = 0f;

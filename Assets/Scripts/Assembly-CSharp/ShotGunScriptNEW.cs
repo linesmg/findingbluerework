@@ -1,4 +1,4 @@
-﻿// ShotGunScriptNEW.cs
+﻿﻿// ShotGunScriptNEW.cs
 using System;
 using System.Collections;
 using UnityEngine;
@@ -71,8 +71,11 @@ public virtual void Start()
 public virtual void Update()
 {
     if (txt != null && item != null) txt.Text = NoLimits ? "inf" : string.Empty + item.a3;
-    if (selected) { if (Input.GetMouseButtonDown(0)) FireShotgun(); }
-    bool wantAim = Input.GetMouseButton(1) && selected && !reloading && !draw && Time.timeScale > 0f;
+        bool allowMouse = MobileInputBridge.AllowMouseShoot;
+    bool fireDown = (allowMouse && Input.GetMouseButtonDown(0)) || MobileInputBridge.FireDown;
+    if (selected && Time.timeScale > 0f) { if (fireDown) FireShotgun(); }
+    bool wantAim = ((allowMouse && Input.GetMouseButton(1)) || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw && Time.timeScale > 0f;
+
     if (wantAim)
     {
         if (!aiming) { aiming = true; curVect = aimPosition - transform.localPosition; }
@@ -124,30 +127,30 @@ public virtual IEnumerator FireOneShot()
     {
         Vector3 contact = hit.point + hit.normal * UnityEngine.Random.Range(0.012f, 0.032f);
         Quaternion rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
-        if (hit.rigidbody != null && hit.transform.tag != "Player") 
+        if (hit.rigidbody != null && hit.transform.tag != "Player")
             hit.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit.point);
-        string tag = hit.transform.tag; 
+        string tag = hit.transform.tag;
         GameObject decal = null;
-        if (tag == "Untagged") decal = untagged; 
-        else if (tag == "Concrete") decal = Concrete; 
-        else if (tag == "Wood") decal = Wood; 
-        else if (tag == "Metal" || tag == "Vehicle") decal = Metal; 
+        if (tag == "Untagged") decal = untagged;
+        else if (tag == "Concrete") decal = Concrete;
+        else if (tag == "Wood") decal = Wood;
+        else if (tag == "Metal" || tag == "Vehicle") decal = Metal;
         else if (tag == "Dirt") decal = Dirt;
-        if (decal != null) { 
-            GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation); 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
-            hole.transform.parent = hit.transform; 
+        if (decal != null) {
+            GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation);
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+            hole.transform.parent = hit.transform;
         }
-        else if (tag == "canBeUsed") { 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
+        else if (tag == "canBeUsed") {
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
         }
-        else if (tag == "Enemy") { 
-            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver); 
-            yield return new WaitForSeconds(0.03f); 
-            if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation); 
-            RaycastHit hit2; 
+        else if (tag == "Enemy") {
+            if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+            yield return new WaitForSeconds(0.03f);
+            if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation);
+            RaycastHit hit2;
             if (Physics.Raycast(cam.transform.position, dirFromBarrel, out hit2, range, layerMask.value) && hit2.rigidbody != null)
-                hit2.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit2.point); 
+                hit2.rigidbody.AddForceAtPosition(force * dirFromBarrel, hit2.point);
         }
     }
 
@@ -168,12 +171,12 @@ public virtual IEnumerator FireOneShot()
     }
     StartCoroutine(SpawnBulletTracer(start, endPoint));
 
-    if (GetComponent<AudioSource>() != null && (stScript == null || stScript.soundOn == 0)) { 
-        GetComponent<AudioSource>().clip = soundFire; 
-        GetComponent<AudioSource>().Play(); 
+    if (GetComponent<AudioSource>() != null && (stScript == null || stScript.soundOn == 0)) {
+        GetComponent<AudioSource>().clip = soundFire;
+        GetComponent<AudioSource>().Play();
     }
-    m_LastFrameShot = Time.frameCount; 
-    weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire"); 
+    m_LastFrameShot = Time.frameCount;
+    weaponAnim.GetComponent<Animation>().Rewind("ShotgunFire");
     weaponAnim.GetComponent<Animation>().Play("ShotgunFire");
 }
 
@@ -257,6 +260,6 @@ public virtual void KickBack()
 public virtual IEnumerator DrawWeapon() { draw = true; if (stScript == null || stScript.soundOn == 0) { GetComponent<AudioSource>().clip = soundDraw; GetComponent<AudioSource>().Play(); } weaponAnim.GetComponent<Animation>().Play("Draw", PlayMode.StopAll); yield return new WaitForSeconds(drawTime); draw = false; reloading = false; selected = true; }
 public virtual void OnDisable() { StopAllCoroutines(); ResetWeaponState(); Camera cam = GetMainCamera(); if (cam != null) cam.fieldOfView = 60f; }
 private void ResetWeaponState() { selected = false; reloading = false; draw = false; aiming = false; nextFireTime = 0f; base.transform.localPosition = hipPosition; base.transform.localRotation = startLocalRotation; }
-public virtual void Deselect() { selected = false; StopAllCoroutines(); ResetWeaponState(); Camera cam = GetMainCamera(); if (cam != null) cam.fieldOfView = 60f; if (weaponCam != null) weaponCam.fieldOfView = 50f; base.transform.localPosition = hipPosition; }
+public virtual void Deselect() { selected = false; MobileInputBridge.ZoomToggled = false; StopAllCoroutines(); ResetWeaponState(); Camera cam = GetMainCamera(); if (cam != null) cam.fieldOfView = 60f; if (weaponCam != null) weaponCam.fieldOfView = 50f; base.transform.localPosition = hipPosition; }
 public virtual void Main() { }
 }

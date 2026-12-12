@@ -910,6 +910,7 @@ private void ForceStopAnimations()
         StopAllCoroutines();
         ResetWeaponState();
         ForceStopAnimations();
+        MobileInputBridge.ZoomToggled = false;
 
         Camera cam = GetMainCamera();
         if (cam != null) cam.fieldOfView = 60f;
