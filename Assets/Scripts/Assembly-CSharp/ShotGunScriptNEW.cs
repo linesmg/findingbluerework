@@ -239,8 +239,8 @@ public class ShotGunScriptNEW : MonoBehaviour
                 TracerRunner.Spawn(bulletPos.position, direction, bulletTraceSpeed);
         }
 
-if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
-    PlayAudioClip(fireSound, transform.position, 0.7f);
+        if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
+            PlayAudioClip(fireSound, transform.position, 0.7f);
 
         StartCoroutine(MuzzleFlash());
 
@@ -322,7 +322,7 @@ if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
         playing = true;
 
         if ((stScript == null || stScript.soundOn != 0) && emptySound != null)
-    PlayAudioClip(emptySound, transform.position, 0.7f);
+            PlayAudioClip(emptySound, transform.position, 0.7f);
 
         if (weaponAnim != null && weaponAnim.GetComponent<Animation>() != null)
         {
@@ -341,8 +341,8 @@ if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
 
     public virtual void DrawWeapon()
     {
-        if ((stScript == null || stScript.soundOn != 0) && emptySound != null)
-    PlayAudioClip(emptySound, transform.position, 0.7f);
+        if ((stScript == null || stScript.soundOn != 0) && drawSound != null)
+            PlayAudioClip(drawSound, transform.position, 0.7f);
 
         if (weaponAnim != null && weaponAnim.GetComponent<Animation>() != null)
         {

@@ -216,7 +216,7 @@ public class WeaponScriptNEW : MonoBehaviour
                 else if (secondMode == 2) typeOfWeapon = weaponType.Auto;
                 else if (secondMode == 3) typeOfWeapon = weaponType.Launcher;
                 if ((stScript == null || stScript.soundOn != 0) && swicthSound != null)
-    PlayAudioClip(swicthSound, transform.position, 0.7f);
+                    PlayAudioClip(swicthSound, transform.position, 0.7f);
             }
             else
             {
@@ -225,7 +225,7 @@ public class WeaponScriptNEW : MonoBehaviour
                 else if (firstMode == 2) typeOfWeapon = weaponType.Auto;
                 else if (firstMode == 3) typeOfWeapon = weaponType.Launcher;
                 if ((stScript == null || stScript.soundOn != 0) && swicthSound != null)
-    PlayAudioClip(swicthSound, transform.position, 0.7f);
+                    PlayAudioClip(swicthSound, transform.position, 0.7f);
             }
         }
 
@@ -325,7 +325,7 @@ public class WeaponScriptNEW : MonoBehaviour
         }
 
         if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
-    PlayAudioClip(fireSound, transform.position, 0.7f);
+            PlayAudioClip(fireSound, transform.position, 0.7f);
 
         StartCoroutine(MuzzleFlash());
 
@@ -382,8 +382,8 @@ public class WeaponScriptNEW : MonoBehaviour
             if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
         }
 
-        if ((stScript == null || stScript.soundOn != 0) && emptySound != null)
-    PlayAudioClip(emptySound, transform.position, 0.7f);
+        if ((stScript == null || stScript.soundOn != 0) && fireSound != null)
+            PlayAudioClip(fireSound, transform.position, 0.7f);
 
         StartCoroutine(MuzzleFlash());
 
@@ -466,10 +466,8 @@ public class WeaponScriptNEW : MonoBehaviour
     {
         playing = true;
 
-        if (stScript == null || stScript.soundOn == 0)
-        {
-            if (emptySound != null) PlayAudioClip(emptySound, transform.position, 0.7f);
-        }
+        if ((stScript == null || stScript.soundOn != 0) && emptySound != null)
+            PlayAudioClip(emptySound, transform.position, 0.7f);
 
         if (weaponAnim != null && weaponAnim.GetComponent<Animation>() != null)
         {
@@ -488,8 +486,8 @@ public class WeaponScriptNEW : MonoBehaviour
 
     public virtual void DrawWeapon()
     {
-        if ((stScript == null || stScript.soundOn != 0) && emptySound != null)
-    PlayAudioClip(emptySound, transform.position, 0.7f);
+        if ((stScript == null || stScript.soundOn != 0) && drawSound != null)
+            PlayAudioClip(drawSound, transform.position, 0.7f);
 
         if (weaponAnim != null && weaponAnim.GetComponent<Animation>() != null)
         {
