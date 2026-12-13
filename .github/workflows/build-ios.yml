@@ -71,10 +71,23 @@ jobs:
         run: |
           if [ -d "build/iOS/iOS" ]; then cd build/iOS/iOS; else cd build/iOS; fi
           chmod -R +x .
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build CONFIGURATION_BUILD_DIR=$PWD/out
-          codesign --force --deep --sign - out/*.app
+
+          xcodebuild archive \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+          APP_PATH=$(find "$PWD/build.xcarchive/Products/Applications" -name "*.app" | head -n 1)
+          codesign --force --deep --sign - "$APP_PATH"
+
           mkdir -p Payload
-          ditto out/*.app Payload/$(basename out/*.app)
+          ditto "$APP_PATH" "Payload/$(basename "$APP_PATH")"
           zip -qry FindingBlue_iOS.ipa Payload
 
       - name: Upload IPA Artifact
