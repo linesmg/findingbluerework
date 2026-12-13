@@ -136,10 +136,11 @@ public class WeaponScriptNEW : MonoBehaviour
         }
     }
 
-    public bool NoLimits
+        public bool NoLimits
     {
         get
         {
+            if (Mirror.NetworkClient.active) return true;
             try
             {
                 string key = "w" + Mathf.Max(0, weaponNo);
@@ -148,6 +149,7 @@ public class WeaponScriptNEW : MonoBehaviour
             catch { return false; }
         }
     }
+
 
     private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
     private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
@@ -547,7 +549,9 @@ public class WeaponScriptNEW : MonoBehaviour
         bool enemyHit = false;
         RaycastHit hit;
 
-        if (Physics.Raycast(position, direction, out hit, range, layerMask.value))
+                int mask = Mirror.NetworkClient.active ? (layerMask.value | (1 << 0) | (1 << LayerMask.NameToLayer("Player"))) : layerMask.value;
+        if (Physics.Raycast(position, direction, out hit, range, mask))
+
         {
             contact = hit.point + hit.normal * 0.015f;
             rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
@@ -572,11 +576,12 @@ public class WeaponScriptNEW : MonoBehaviour
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
             }
-            else if (tag == "Enemy")
+                        else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
                 enemyHit = true;
             }
+
         }
 
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;

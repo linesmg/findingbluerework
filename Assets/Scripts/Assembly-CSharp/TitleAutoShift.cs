@@ -66,7 +66,7 @@ public class TitleAutoShift : MonoBehaviour
         string ownerText = wasHost ? "You (lobby closed)" : hostNick;
         ShowCustomToast(
             "Disconnected!",
-            $"{myNick}, you have been disconnected from the lobby created by {ownerText}. Code: {roomCode} — in case that was a misclick."
+            $"{myNick}, you have been disconnected from the lobby created by {ownerText}. Code: {roomCode} in case that was a misclick."
         );
     }
 
@@ -77,6 +77,15 @@ public class TitleAutoShift : MonoBehaviour
             "Lobby will not be disbanded as from now on you are the leader of this lobby."
         );
     }
+
+        public void ShowLobbyDisbandedToast(string hostNick, string roomCode)
+    {
+        ShowCustomToast(
+            "Lobby disbanded!",
+            $"The lobby (Code: {roomCode}) was closed because the host {hostNick} disbanded it."
+        );
+    }
+
 
     private IEnumerator ToastRoutine()
     {

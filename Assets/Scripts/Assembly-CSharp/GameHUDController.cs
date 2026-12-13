@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using TMPro;
+using Mirror;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -346,6 +347,15 @@ public class GameHUDController : MonoBehaviour
 
         if (isGameOver || isPaused) return;
 
+        if (NetworkClient.active && playerDamage == null && NetworkClient.localPlayer != null)
+        {
+            GameObject localObj = NetworkClient.localPlayer.gameObject;
+            playerDamage = localObj.GetComponent<PlayerDamageNew>();
+            weaponManager = localObj.GetComponentInChildren<WeaponManager>(true);
+            InitializeMaxHp();
+        }
+
+
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
         UpdateKills();
@@ -619,10 +629,12 @@ public class GameHUDController : MonoBehaviour
         return null;
     }
 
-    private bool IsNoLimits(int slot, string typeName)
+        private bool IsNoLimits(int slot, string typeName)
     {
+        if (NetworkClient.active) return true;
         try
         {
+
             switch (slot)
             {
                 case 1: return PreviewLabs.PlayerPrefs.GetInt("w0", 0) == 1;
@@ -769,6 +781,9 @@ public class GameHUDController : MonoBehaviour
 
     private void CheckWinLoseConditions()
     {
+
+        if (NetworkClient.active) return; // В мультиплеере смерть обрабатывается респавном в PlayerDamageNew
+
         if (isGameOver) return;
 
         if (currentHp <= 0)
@@ -1099,9 +1114,10 @@ public class GameHUDController : MonoBehaviour
     // Audio
     // ------------------------------------------------------------------
 
-    private void OnPauseSoundChanged(float val)
+        private void OnPauseSoundChanged(float val)
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
+        AudioListener.volume = val;
         int isOn = val > 0.01f ? 1 : 0;
         PlayerPrefs.SetInt("soundON", isOn);
         try { PreviewLabs.PlayerPrefs.SetInt("soundOn", isOn); } catch { }
@@ -1117,6 +1133,7 @@ public class GameHUDController : MonoBehaviour
         UpdatePauseSoundIcon(val);
         ApplyAudioVolumes();
     }
+
 
     private void OnPauseMusicChanged(float val)
     {
@@ -1254,14 +1271,14 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-    private void ApplyAudioVolumes()
+        private void ApplyAudioVolumes()
     {
         EnsureSceneMusic();
 
         float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
-        AudioListener.volume = 1f;
+        AudioListener.volume = soundVol;
 
         AudioSource[] liveSources = FindAll<AudioSource>(true);
         for (int i = 0; i < liveSources.Length; i++)
@@ -1272,6 +1289,7 @@ public class GameHUDController : MonoBehaviour
             if (IsMusicSource(src))
             {
                 src.ignoreListenerPause = true;
+                src.ignoreListenerVolume = true;
                 src.volume = musicVol;
             }
             else
@@ -1283,6 +1301,7 @@ public class GameHUDController : MonoBehaviour
         if (sceneMusicSource != null)
         {
             sceneMusicSource.ignoreListenerPause = true;
+            sceneMusicSource.ignoreListenerVolume = true;
             sceneMusicSource.volume = musicVol;
             if (musicVol > 0.01f && !sceneMusicSource.isPlaying && sceneMusicSource.clip != null)
                 sceneMusicSource.Play();
@@ -1290,6 +1309,7 @@ public class GameHUDController : MonoBehaviour
                 sceneMusicSource.Stop();
         }
     }
+
 
     private void SyncLiveOneShotAudio()
     {

@@ -66,6 +66,8 @@ public class MultiplayerMenuUI : MonoBehaviour
     private readonly string[] coopSubModes = { "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6", "Chapter 7", "Chapter 8", "Chapter 9", "Chapter 10", "Chapter 11" };
 
     private string currentRoomCode = "";
+    public static string LocalMatchNickname = "Player";
+    public static int LocalMatchTeam = 0;
     private string currentEosLobbyId = "";
     private string currentHostNickname = "Host";
     private int currentMemberCount = 0;
@@ -130,6 +132,9 @@ public class MultiplayerMenuUI : MonoBehaviour
         if (isHost) currentHostNickname = GetPlayerNickname();
         SyncMyMemberAttributes();
         RefreshLobbyMembers();
+        PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
+        PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+
     }
 
     private void OnMultiplayerBackClicked()
@@ -153,6 +158,9 @@ public class MultiplayerMenuUI : MonoBehaviour
 
     private void Update()
     {
+
+
+
         if (inLobby && !string.IsNullOrEmpty(currentEosLobbyId))
         {
             syncTimer += Time.unscaledDeltaTime;
@@ -160,6 +168,9 @@ public class MultiplayerMenuUI : MonoBehaviour
             {
                 syncTimer = 0f;
                 RefreshLobbyMembers();
+                LocalMatchTeam = myTeam;
+                LocalMatchNickname = GetPlayerNickname();
+
             }
         }
     }
@@ -362,7 +373,7 @@ private void OnCreateRoomClicked()
         });
     }
 
-    private void JoinEosLobbyById(string lobbyId, string code)
+        private void JoinEosLobbyById(string lobbyId, string code)
     {
         var joinOptions = new JoinLobbyByIdOptions { LobbyId = lobbyId, LocalUserId = EOSManager.LocalUserProductID, PresenceEnabled = false };
         EOSManager.GetLobbyInterface().JoinLobbyById(ref joinOptions, null, (ref JoinLobbyByIdCallbackInfo info) =>
@@ -387,23 +398,46 @@ private void OnCreateRoomClicked()
             currentRoomCode = code;
             isHost = false;
             SubscribeToLobbyUpdates();
+
+            int autoTeam = 0;
             var copyOptions = new CopyLobbyDetailsHandleOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
             if (EOSManager.GetLobbyInterface().CopyLobbyDetailsHandle(ref copyOptions, out LobbyDetails details) == Result.Success)
             {
                 var ownerOptions = new LobbyDetailsGetLobbyOwnerOptions();
                 ProductUserId ownerId = details.GetLobbyOwner(ref ownerOptions);
+
+                int blueCount = 0;
+                int redCount = 0;
+                var countOpt = new LobbyDetailsGetMemberCountOptions();
+                uint mCount = details.GetMemberCount(ref countOpt);
+                for (uint i = 0; i < mCount; i++)
+                {
+                    var idxOpt = new LobbyDetailsGetMemberByIndexOptions { MemberIndex = i };
+                    ProductUserId mId = details.GetMemberByIndex(ref idxOpt);
+                    if (mId == EOSManager.LocalUserProductID) continue;
+                    string tStr = GetMemberAttr(details, mId, "TEAM", "0");
+                    if (tStr == "1") redCount++;
+                    else blueCount++;
+                }
+                if (redCount < blueCount) autoTeam = 1;
+
                 details.Release();
                 if (ownerId != null && NetworkManager.singleton != null)
                 {
                     NetworkManager.singleton.networkAddress = ownerId.ToString();
                     NetworkManager.singleton.StartClient();
-}
-}
-EnterLobbyUI("CODE: " + currentRoomCode);
-SyncMyMemberAttributes();
-RefreshLobbyMembers();
-});
-}
+                }
+            }
+
+            EnterLobbyUI("CODE: " + currentRoomCode);
+            myTeam = autoTeam;
+            PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+            UpdateLobbyUI();
+            SyncMyMemberAttributes();
+            RefreshLobbyMembers();
+        });
+    }
+
 private void SubscribeToLobbyUpdates()
 {
 var notifyOptions = new AddNotifyLobbyMemberStatusReceivedOptions();
@@ -512,8 +546,11 @@ private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
         details.Release();
     }
 
-    private void ForceExitDisconnectedLobby(string reason)
+        private void ForceExitDisconnectedLobby(string reason)
     {
+        string savedHost = currentHostNickname;
+        string savedCode = currentRoomCode;
+
         if (!string.IsNullOrEmpty(currentEosLobbyId) && EOSManager.Initialized)
             EOSManager.GetLobbyInterface().RemoveNotifyLobbyMemberStatusReceived(memberStatusNotifyId);
         if (NetworkManager.singleton != null && NetworkClient.isConnected)
@@ -528,7 +565,11 @@ private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
         if (roomHeaderText != null) roomHeaderText.text = reason;
         HideAllSlots();
         UpdateLobbyUI();
+
+        if (!string.IsNullOrEmpty(savedCode) && TitleAutoShift.instance != null)
+            TitleAutoShift.instance.ShowLobbyDisbandedToast(savedHost, savedCode);
     }
+
 
     private void OnHostIpClicked()
     {
@@ -568,6 +609,9 @@ private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
         myTeam = 0;
         if (roomHeaderText != null) roomHeaderText.text = header;
         UpdateLobbyUI();
+        PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
+        PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+
     }
 
     private void ShowLocalSoloSlot()
@@ -608,6 +652,9 @@ private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
         myTeam = myTeam == 0 ? 1 : 0;
         SyncMyMemberAttributes();
         RefreshLobbyMembers();
+        PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
+        PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+
     }
 
     private void OnReadyClicked()
@@ -619,11 +666,20 @@ private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
         RefreshLobbyMembers();
     }
 
-    private void OnStartMatchClicked()
+        private void OnStartMatchClicked()
     {
         if (!isHost || !isReady) return;
-        Debug.Log("[Multiplayer] Starting match: " + (isPvpMode ? "PvP" : "Coop") + " SubMode: " + currentSubModeIndex);
+        LocalMatchNickname = GetPlayerNickname();
+        LocalMatchTeam = myTeam;
+
+        if (NetworkManager.singleton != null)
+        {
+            string targetScene = isPvpMode ? "sPvPArena" : ("s" + (currentSubModeIndex + 1) + "1");
+            NetworkManager.singleton.ServerChangeScene(targetScene);
+        }
     }
+
+
 
     private void OnLeaveRoomClicked()
     {
@@ -717,7 +773,12 @@ if (btn == null) return;
 Image img = btn.GetComponent(typeof(Image)) as Image;
 if (img != null) img.color = color;
 }
-private string GenerateRoomCode() { return UnityEngine.Random.Range(100000, 999999).ToString(); }
+private string GenerateRoomCode()
+{
+    int num = Math.Abs(Guid.NewGuid().GetHashCode()) % 900000 + 100000;
+    return num.ToString();
+}
+
 private string GetLocalIPv4()
 {
 try
