@@ -78,7 +78,7 @@ public class RandomSound : MonoBehaviour
 
 	public virtual void Start()
 	{
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			StartCoroutine(PlaySounds());
 		}

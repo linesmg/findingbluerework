@@ -81,7 +81,7 @@ public class itemStatus : MonoBehaviour
         if (weapon2 == 0) a3 = 4;
         if (weapon3 == 0) a4 = 3;
         if (weapon4 == 0) a5 = 2;
-        if (weapon5 == 0) a6 = 0;
+        if (weapon5 == 0) a6 = 2;
 
         if (weapon0 == 2) a1 = 30;
         if (weapon1 == 2) a2 = 20;
@@ -91,7 +91,7 @@ public class itemStatus : MonoBehaviour
         if (weapon5 == 2) a6 = 2;
 
         if (weapon1 == 3) a2 = 40;
-        if (weapon2 == 3) a3 = 15;
+        if (weapon2 == 3) a3 = 8;
         if (weapon3 == 3) a4 = 15;
         if (weapon4 == 3) a5 = 6;
         if (weapon5 == 3) a6 = 6;

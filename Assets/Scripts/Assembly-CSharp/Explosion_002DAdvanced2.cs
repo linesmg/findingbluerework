@@ -12,6 +12,9 @@ public class Explosion_002DAdvanced2 : MonoBehaviour
 
     private SaveTool stScript;
 
+    private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
+    private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
+
     public virtual void Awake()
     {
         GameObject saveObj = GameObject.Find("SaveTool");
@@ -90,9 +93,12 @@ public class Explosion_002DAdvanced2 : MonoBehaviour
         AudioSource audio = GetComponent<AudioSource>();
         if (audio != null && explosionSounds != null && explosionSounds.Length > 0)
         {
-            audio.clip = explosionSounds[Random.Range(0, explosionSounds.Length)];
-            if (stScript == null || stScript.soundOn == 0)
+            AudioClip clip = explosionSounds[Random.Range(0, explosionSounds.Length)];
+            audio.clip = clip;
+            if (SoundOn && clip != null)
             {
+                audio.volume = SoundVolume;
+                if (audio.minDistance < 8f) audio.minDistance = 8f;
                 audio.Play();
             }
         }

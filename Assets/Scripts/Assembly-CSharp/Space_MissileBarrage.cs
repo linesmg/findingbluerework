@@ -419,7 +419,7 @@ public class Space_MissileBarrage : MonoBehaviour
 
 	public virtual void PlaySound()
 	{
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			GetComponent<AudioSource>().PlayOneShot(Sound);
 		}

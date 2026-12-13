@@ -100,7 +100,7 @@ public class HelicopterController : MonoBehaviour
 
 	public virtual void Start()
 	{
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			GetComponent<AudioSource>().clip = rotatorSound;
 			GetComponent<AudioSource>().loop = true;

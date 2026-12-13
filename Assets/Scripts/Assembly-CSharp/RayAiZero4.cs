@@ -35,7 +35,7 @@ public class RayAiZero4 : MonoBehaviour
 				else
 				{
 					_0024self__0024375.target.SendMessage("PlayerDamage", _0024self__0024375.maximumHitPoints);
-					if (_0024self__0024375.stScript.soundOn == 0)
+					if (_0024self__0024375.stScript.soundOn != 0)
 					{
 						_0024self__0024375.GetComponent<AudioSource>().PlayOneShot(_0024self__0024375.attack, 1f / _0024self__0024375.GetComponent<AudioSource>().volume);
 					}

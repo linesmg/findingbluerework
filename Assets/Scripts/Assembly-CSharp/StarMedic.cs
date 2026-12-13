@@ -18,7 +18,7 @@ public class StarMedic : MonoBehaviour
 		if (other.CompareTag("Player"))
 		{
 			other.SendMessageUpwards("MaxPower", SendMessageOptions.DontRequireReceiver);
-			if (stScript.soundOn == 0)
+			if (stScript.soundOn != 0)
 			{
 				AudioSource.PlayClipAtPoint(sound, base.transform.position);
 			}

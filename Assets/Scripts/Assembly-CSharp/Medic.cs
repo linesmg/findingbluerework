@@ -25,7 +25,7 @@ public class Medic : MonoBehaviour
 		if (other.CompareTag("Player"))
 		{
 			other.SendMessageUpwards("Medic", hitPoints, SendMessageOptions.DontRequireReceiver);
-			if (stScript.soundOn == 0)
+			if (stScript.soundOn != 0)
 			{
 				AudioSource.PlayClipAtPoint(sound, base.transform.position);
 			}

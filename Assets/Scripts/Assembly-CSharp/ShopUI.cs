@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,7 +19,18 @@ public struct ShopItemData
 
 public class ShopUI : MonoBehaviour
 {
-        private const string SaveUrl = "file.es?tag=gold&encrypt=true&password=enMoney";
+    private const string SaveUrl = "file.es?tag=gold&encrypt=true&password=enMoney";
+    private const string PurchasedPrefix = "purchased_";
+    private const string MigratedKey = "shop_purchased_migrated_v1";
+
+    private enum PopupMode
+    {
+        None,
+        Buy,
+        Refund,
+        Info,
+        RemoveAll
+    }
 
     [Header("Баланс")]
     public TMP_Text goldBalanceText;
@@ -54,11 +64,13 @@ public class ShopUI : MonoBehaviour
     private ShopCardUI[] activeCards;
     private int selectedItemIndex = -1;
     private int currentGold = 0;
-    private bool isRefundMode = false;
+    private PopupMode currentPopupMode = PopupMode.None;
+    private Coroutine springCoroutine;
 
-    // Запоминаем исходные позиции для возврата
+    // Запоминаем исходные позиции и цвет для возврата
     private Vector2 defaultTitlePos;
     private Vector2 defaultDescPos;
+    private Color defaultTitleColor = Color.white;
 
     private void Start()
     {
@@ -75,6 +87,15 @@ public class ShopUI : MonoBehaviour
             ES2.Save(100, SaveUrl);
         }
 
+        try
+        {
+            currentGold = ES2.Exists(SaveUrl) ? ES2.Load<int>(SaveUrl) : 0;
+        }
+        catch
+        {
+            currentGold = 0;
+        }
+
         // 2. Заполнение каталога, если пусто
         if (allItems == null || allItems.Length == 0)
         {
@@ -82,7 +103,7 @@ public class ShopUI : MonoBehaviour
         }
 
         // 3. Строгая сортировка по категориям
-        System.Array.Sort(allItems, (a, b) =>
+        Array.Sort(allItems, (a, b) =>
         {
             int Cat(ShopItemData x)
             {
@@ -95,12 +116,17 @@ public class ShopUI : MonoBehaviour
             return ca != cb ? ca.CompareTo(cb) : a.price.CompareTo(b.price);
         });
 
-        // 4. Настройка UI
+        // Миграция старых сохранений в индивидуальные флаги покупок
+        MigrateLegacyPurchasesIfNeeded();
+
+        // 4. Настройка UI (слушатели вешаются ровно один раз)
         if (confirmBuyPopup != null)
         {
             confirmBuyPopup.SetActive(false);
-            confirmNoButton.onClick.AddListener(CloseConfirmPopup);
-            confirmYesButton.onClick.AddListener(OnConfirmPurchase);
+            if (confirmNoButton != null)
+                confirmNoButton.onClick.AddListener(CloseConfirmPopup);
+            if (confirmYesButton != null)
+                confirmYesButton.onClick.AddListener(OnConfirmButtonClicked);
         }
 
         if (shopPanel != null)
@@ -109,9 +135,11 @@ public class ShopUI : MonoBehaviour
         if (removeAllPurchasesButton != null)
             removeAllPurchasesButton.onClick.AddListener(OnRemoveAllPurchasesClicked);
 
-        // Запоминаем исходные позиции заголовка и описания
         if (popupTitleText != null)
+        {
             defaultTitlePos = popupTitleText.rectTransform.anchoredPosition;
+            defaultTitleColor = popupTitleText.color;
+        }
         if (popupDescriptionText != null)
             defaultDescPos = popupDescriptionText.rectTransform.anchoredPosition;
 
@@ -123,7 +151,7 @@ public class ShopUI : MonoBehaviour
         RefreshShop();
     }
 
-        private void Update()
+    private void Update()
     {
         if (shopPanel != null && shopPanel.activeInHierarchy)
         {
@@ -140,7 +168,6 @@ public class ShopUI : MonoBehaviour
             catch { }
         }
     }
-
 
     [ContextMenu("Fill Default 25 Items")]
     private void FillDefaultCatalog()
@@ -183,6 +210,39 @@ public class ShopUI : MonoBehaviour
         };
     }
 
+    private void MigrateLegacyPurchasesIfNeeded()
+    {
+        if (PreviewLabs.PlayerPrefs.GetInt(MigratedKey) == 1) return;
+
+        for (int i = 0; i < allItems.Length; i++)
+        {
+            ShopItemData item = allItems[i];
+            int currentVal = PreviewLabs.PlayerPrefs.GetInt(item.prefKey);
+            bool legacyOwned = false;
+
+            if (item.prefKey.StartsWith("w") && item.prefKey != "openall")
+            {
+                if (item.targetValue == 1) legacyOwned = (currentVal == 1);
+                else if (item.targetValue == 3) legacyOwned = (currentVal == 3);
+                else if (item.targetValue == 2) legacyOwned = (currentVal == 2 || currentVal == 3);
+            }
+            else if (item.prefKey == "energy")
+            {
+                legacyOwned = (currentVal >= item.targetValue);
+            }
+            else
+            {
+                legacyOwned = (currentVal == item.targetValue);
+            }
+
+            if (legacyOwned)
+                PreviewLabs.PlayerPrefs.SetInt(PurchasedPrefix + item.id, 1);
+        }
+
+        PreviewLabs.PlayerPrefs.SetInt(MigratedKey, 1);
+        PreviewLabs.PlayerPrefs.Flush();
+    }
+
     private void GenerateCards()
     {
         if (itemsContainer != null && cardPrefab != null)
@@ -214,7 +274,7 @@ public class ShopUI : MonoBehaviour
 
         ShopItemData item = allItems[index];
         int currentVal = PreviewLabs.PlayerPrefs.GetInt(item.prefKey);
-        bool isOwned = IsItemOwned(item, currentVal);
+        bool isOwned = IsItemOwned(item);
 
         selectedItemIndex = index;
 
@@ -228,27 +288,48 @@ public class ShopUI : MonoBehaviour
         }
     }
 
+    private void ResetPopupVisuals()
+    {
+        if (popupTitleText != null)
+        {
+            popupTitleText.rectTransform.anchoredPosition = defaultTitlePos;
+            popupTitleText.color = defaultTitleColor;
+        }
+        if (popupDescriptionText != null)
+        {
+            popupDescriptionText.rectTransform.anchoredPosition = defaultDescPos;
+        }
+    }
+
+    private void SetPopupIcon(Sprite icon)
+    {
+        if (popupItemIcon == null) return;
+
+        popupItemIcon.sprite = icon;
+        popupItemIcon.enabled = (icon != null);
+        if (popupItemIcon.transform.parent != null)
+            popupItemIcon.transform.parent.gameObject.SetActive(icon != null);
+    }
+
+    private void PlayPopupSpring()
+    {
+        if (popupCard == null) return;
+        if (springCoroutine != null)
+            StopCoroutine(springCoroutine);
+        springCoroutine = StartCoroutine(AnimateSpring(popupCard));
+    }
+
     private void OpenBuyPopup(ShopItemData item)
     {
         if (confirmBuyPopup == null) return;
 
-        isRefundMode = false;
+        currentPopupMode = PopupMode.Buy;
         confirmBuyPopup.SetActive(true);
-
-        // Возвращаем исходные позиции
-        if (popupTitleText != null) popupTitleText.rectTransform.anchoredPosition = defaultTitlePos;
-        if (popupDescriptionText != null) popupDescriptionText.rectTransform.anchoredPosition = defaultDescPos;
+        ResetPopupVisuals();
 
         if (popupTitleText != null) popupTitleText.text = item.title;
         if (popupDescriptionText != null) popupDescriptionText.text = item.description;
-
-        if (popupItemIcon != null)
-        {
-            popupItemIcon.sprite = item.icon;
-            popupItemIcon.enabled = (item.icon != null);
-            if (popupItemIcon.transform.parent != null)
-                popupItemIcon.transform.parent.gameObject.SetActive(item.icon != null);
-        }
+        SetPopupIcon(item.icon);
 
         if (popupPriceText != null)
         {
@@ -260,33 +341,23 @@ public class ShopUI : MonoBehaviour
             confirmYesButtonText.text = "BUY";
 
         confirmYesButton.interactable = currentGold >= item.price;
-
-        if (popupCard != null)
-            StartCoroutine(AnimateSpring(popupCard));
+        PlayPopupSpring();
     }
 
     private void OpenRefundPopup(ShopItemData item, int currentVal)
     {
         if (confirmBuyPopup == null) return;
 
-        // Возвращаем исходные позиции
-        if (popupTitleText != null) popupTitleText.rectTransform.anchoredPosition = defaultTitlePos;
-        if (popupDescriptionText != null) popupDescriptionText.rectTransform.anchoredPosition = defaultDescPos;
+        confirmBuyPopup.SetActive(true);
+        ResetPopupVisuals();
+        SetPopupIcon(item.icon);
 
         if (item.prefKey == "openall")
         {
-            isRefundMode = false;
-            confirmBuyPopup.SetActive(true);
+            currentPopupMode = PopupMode.Info;
 
             if (popupTitleText != null) popupTitleText.text = item.title;
             if (popupDescriptionText != null) popupDescriptionText.text = "Stage Unlock Key is non-refundable.";
-            if (popupItemIcon != null)
-            {
-                popupItemIcon.sprite = item.icon;
-                popupItemIcon.enabled = (item.icon != null);
-                if (popupItemIcon.transform.parent != null)
-                    popupItemIcon.transform.parent.gameObject.SetActive(item.icon != null);
-            }
             if (popupPriceText != null)
             {
                 popupPriceText.text = "NON-REFUNDABLE";
@@ -295,7 +366,7 @@ public class ShopUI : MonoBehaviour
             if (confirmYesButtonText != null) confirmYesButtonText.text = "OK";
             confirmYesButton.interactable = false;
 
-            if (popupCard != null) StartCoroutine(AnimateSpring(popupCard));
+            PlayPopupSpring();
             return;
         }
 
@@ -310,18 +381,10 @@ public class ShopUI : MonoBehaviour
 
         if (isStaleTier)
         {
-            isRefundMode = false;
-            confirmBuyPopup.SetActive(true);
+            currentPopupMode = PopupMode.Info;
 
             if (popupTitleText != null) popupTitleText.text = item.title;
             if (popupDescriptionText != null) popupDescriptionText.text = "Refund higher tier first.";
-            if (popupItemIcon != null)
-            {
-                popupItemIcon.sprite = item.icon;
-                popupItemIcon.enabled = (item.icon != null);
-                if (popupItemIcon.transform.parent != null)
-                    popupItemIcon.transform.parent.gameObject.SetActive(item.icon != null);
-            }
             if (popupPriceText != null)
             {
                 popupPriceText.text = "CANNOT REFUND";
@@ -330,22 +393,14 @@ public class ShopUI : MonoBehaviour
             if (confirmYesButtonText != null) confirmYesButtonText.text = "OK";
             confirmYesButton.interactable = false;
 
-            if (popupCard != null) StartCoroutine(AnimateSpring(popupCard));
+            PlayPopupSpring();
             return;
         }
 
-        isRefundMode = true;
-        confirmBuyPopup.SetActive(true);
+        currentPopupMode = PopupMode.Refund;
 
         if (popupTitleText != null) popupTitleText.text = "REFUND: " + item.title;
         if (popupDescriptionText != null) popupDescriptionText.text = "Return this item and get your gold back?";
-        if (popupItemIcon != null)
-        {
-            popupItemIcon.sprite = item.icon;
-            popupItemIcon.enabled = (item.icon != null);
-            if (popupItemIcon.transform.parent != null)
-                popupItemIcon.transform.parent.gameObject.SetActive(item.icon != null);
-        }
 
         if (popupPriceText != null)
         {
@@ -357,57 +412,48 @@ public class ShopUI : MonoBehaviour
             confirmYesButtonText.text = "REFUND";
 
         confirmYesButton.interactable = true;
-
-        if (popupCard != null)
-            StartCoroutine(AnimateSpring(popupCard));
+        PlayPopupSpring();
     }
 
     private void CloseConfirmPopup()
     {
         if (confirmBuyPopup != null)
             confirmBuyPopup.SetActive(false);
+
         selectedItemIndex = -1;
-        isRefundMode = false;
-
-        if (popupTitleText != null) popupTitleText.color = Color.white;
-
-        // Безопасное восстановление стандартного обработчика
-        if (confirmYesButton != null)
-        {
-            confirmYesButton.onClick.RemoveAllListeners();
-            confirmYesButton.onClick.AddListener(OnConfirmPurchase);
-        }
+        currentPopupMode = PopupMode.None;
+        ResetPopupVisuals();
     }
 
-    private void OnConfirmPurchase()
+    private void OnConfirmButtonClicked()
     {
-        if (selectedItemIndex < 0 || selectedItemIndex >= allItems.Length) return;
+        if (currentPopupMode == PopupMode.RemoveAll)
+        {
+            ResetShopPurchases();
+            CloseConfirmPopup();
+            return;
+        }
+
+        if (currentPopupMode != PopupMode.Buy && currentPopupMode != PopupMode.Refund)
+            return;
+
+        if (selectedItemIndex < 0 || selectedItemIndex >= allItems.Length)
+            return;
 
         ShopItemData item = allItems[selectedItemIndex];
 
-        if (isRefundMode)
+        if (currentPopupMode == PopupMode.Refund)
         {
             int newGold = currentGold + item.price;
             ES2.Save(newGold, SaveUrl);
             currentGold = newGold;
 
-            if (item.prefKey == "energy")
-            {
-                PreviewLabs.PlayerPrefs.SetInt(item.prefKey, item.targetValue - 1);
-            }
-            else if (item.prefKey.StartsWith("w"))
-            {
-                if (item.targetValue == 3) PreviewLabs.PlayerPrefs.SetInt(item.prefKey, 2);
-                else if (item.targetValue == 2) PreviewLabs.PlayerPrefs.SetInt(item.prefKey, 0);
-                else PreviewLabs.PlayerPrefs.SetInt(item.prefKey, 0);
-            }
-            else
-            {
-                PreviewLabs.PlayerPrefs.SetInt(item.prefKey, 0);
-            }
+            PreviewLabs.PlayerPrefs.SetInt(PurchasedPrefix + item.id, 0);
+            int nextVal = RecalculatePrefValue(item.prefKey);
+            PreviewLabs.PlayerPrefs.SetInt(item.prefKey, nextVal);
             PreviewLabs.PlayerPrefs.Flush();
         }
-        else
+        else if (currentPopupMode == PopupMode.Buy)
         {
             if (currentGold < item.price) return;
 
@@ -415,7 +461,9 @@ public class ShopUI : MonoBehaviour
             ES2.Save(newGold, SaveUrl);
             currentGold = newGold;
 
-            PreviewLabs.PlayerPrefs.SetInt(item.prefKey, item.targetValue);
+            PreviewLabs.PlayerPrefs.SetInt(PurchasedPrefix + item.id, 1);
+            int nextVal = RecalculatePrefValue(item.prefKey);
+            PreviewLabs.PlayerPrefs.SetInt(item.prefKey, nextVal);
             PreviewLabs.PlayerPrefs.Flush();
 
             if (item.prefKey == "openall" && item.targetValue == 1)
@@ -439,6 +487,48 @@ public class ShopUI : MonoBehaviour
         CloseConfirmPopup();
     }
 
+    private int RecalculatePrefValue(string prefKey)
+    {
+        if (prefKey == "openall")
+        {
+            for (int i = 0; i < allItems.Length; i++)
+            {
+                if (allItems[i].prefKey == prefKey && IsItemOwned(allItems[i]))
+                    return 1;
+            }
+            return 0;
+        }
+
+        if (prefKey.StartsWith("w"))
+        {
+            bool hasNoLimits = false;
+            int maxUpgradeTier = 0;
+
+            for (int i = 0; i < allItems.Length; i++)
+            {
+                if (allItems[i].prefKey != prefKey || !IsItemOwned(allItems[i]))
+                    continue;
+
+                if (allItems[i].targetValue == 1)
+                    hasNoLimits = true;
+                else if (allItems[i].targetValue > maxUpgradeTier)
+                    maxUpgradeTier = allItems[i].targetValue;
+            }
+
+            if (hasNoLimits) return 1;
+            return maxUpgradeTier; // вернёт 3, 2 или 0
+        }
+
+        // energy и прочие линейные ключи
+        int bestValue = 0;
+        for (int i = 0; i < allItems.Length; i++)
+        {
+            if (allItems[i].prefKey == prefKey && IsItemOwned(allItems[i]) && allItems[i].targetValue > bestValue)
+                bestValue = allItems[i].targetValue;
+        }
+        return bestValue;
+    }
+
     private void UpdateGoldUI()
     {
         if (goldBalanceText != null)
@@ -454,27 +544,16 @@ public class ShopUI : MonoBehaviour
             ShopItemData item = allItems[i];
             ShopCardUI card = activeCards[i];
 
-            int currentVal = PreviewLabs.PlayerPrefs.GetInt(item.prefKey);
-            bool isOwned = IsItemOwned(item, currentVal);
+            bool isOwned = IsItemOwned(item);
             bool canAfford = currentGold >= item.price;
 
             card.Setup(item.icon, item.title, item.price, isOwned, canAfford);
         }
     }
 
-    private bool IsItemOwned(ShopItemData item, int currentVal)
+    private bool IsItemOwned(ShopItemData item)
     {
-        if (item.prefKey.StartsWith("w") && item.prefKey != "openall")
-        {
-            if (item.targetValue == 3) return currentVal == 1 || currentVal == 3;
-            if (item.targetValue == 1) return currentVal == 1;
-            if (item.targetValue == 2) return currentVal != 0;
-        }
-
-        if (item.prefKey == "energy") return currentVal >= item.targetValue;
-        if (item.prefKey == "openall") return currentVal == 1;
-
-        return currentVal == item.targetValue;
+        return PreviewLabs.PlayerPrefs.GetInt(PurchasedPrefix + item.id) == 1;
     }
 
     private IEnumerator AnimateSpring(Transform target)
@@ -498,60 +577,52 @@ public class ShopUI : MonoBehaviour
         }
 
         target.localScale = Vector3.one;
+        springCoroutine = null;
     }
 
     private void OnRemoveAllPurchasesClicked()
     {
-        if (confirmBuyPopup != null)
+        if (confirmBuyPopup == null) return;
+
+        selectedItemIndex = -1;
+        currentPopupMode = PopupMode.RemoveAll;
+        confirmBuyPopup.SetActive(true);
+
+        if (popupTitleText != null)
         {
-            isRefundMode = false;
-            confirmBuyPopup.SetActive(true);
-
-            if (popupTitleText != null)
-            {
-                popupTitleText.text = "WARNING";
-                popupTitleText.color = Color.red;
-                // Поднимаем заголовок вверх
-                popupTitleText.rectTransform.anchoredPosition = new Vector2(defaultTitlePos.x, 115f);
-            }
-            if (popupDescriptionText != null)
-            {
-                popupDescriptionText.text = "This action will permanently remove ALL your weapon and health upgrades without refunding gold. Are you sure?";
-                // Поднимаем описание вверх
-                popupDescriptionText.rectTransform.anchoredPosition = new Vector2(defaultDescPos.x, 25f);
-            }
-
-            // Скрываем рамку превью
-            if (popupItemIcon != null)
-            {
-                popupItemIcon.enabled = false;
-                if (popupItemIcon.transform.parent != null)
-                    popupItemIcon.transform.parent.gameObject.SetActive(false);
-            }
-
-            if (popupPriceText != null) popupPriceText.text = "";
-
-            if (confirmYesButtonText != null) confirmYesButtonText.text = "REMOVE";
-
-            confirmYesButton.interactable = true;
-
-            confirmYesButton.onClick.RemoveAllListeners();
-            confirmYesButton.onClick.AddListener(() => {
-                ResetShopPurchases();
-                CloseConfirmPopup();
-            });
-
-            if (popupCard != null) StartCoroutine(AnimateSpring(popupCard));
+            popupTitleText.text = "WARNING";
+            popupTitleText.color = Color.red;
+            popupTitleText.rectTransform.anchoredPosition = new Vector2(defaultTitlePos.x, 115f);
         }
+        if (popupDescriptionText != null)
+        {
+            popupDescriptionText.text = "This action will permanently remove ALL your weapon and health upgrades without refunding gold. Are you sure?";
+            popupDescriptionText.rectTransform.anchoredPosition = new Vector2(defaultDescPos.x, 25f);
+        }
+
+        SetPopupIcon(null);
+
+        if (popupPriceText != null) popupPriceText.text = "";
+        if (confirmYesButtonText != null) confirmYesButtonText.text = "REMOVE";
+
+        confirmYesButton.interactable = true;
+        PlayPopupSpring();
     }
 
-        public void ResetShopPurchases()
+    public void ResetShopPurchases()
     {
         string[] keys = { "openall", "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "energy" };
         foreach (string key in keys)
         {
             PreviewLabs.PlayerPrefs.SetInt(key, 0);
         }
+
+        if (allItems != null)
+        {
+            for (int i = 0; i < allItems.Length; i++)
+                PreviewLabs.PlayerPrefs.SetInt(PurchasedPrefix + allItems[i].id, 0);
+        }
+
         PreviewLabs.PlayerPrefs.Flush();
 
         PlayerPrefs.SetInt("AllUnlocked", 0);
@@ -566,5 +637,4 @@ public class ShopUI : MonoBehaviour
         RefreshShop();
         Debug.Log("[ShopUI] Все покупки (включая ключ) и прогресс сброшены.");
     }
-
 }

@@ -28,7 +28,7 @@ public class repalaceEffect : MonoBehaviour
 				{
 					if (state != 1)
 					{
-						if (_0024self__0024847.stScript.soundOn == 0)
+						if (_0024self__0024847.stScript.soundOn != 0)
 						{
 							_0024self__0024847.GetComponent<AudioSource>().PlayOneShot(_0024self__0024847.die, 1f / _0024self__0024847.GetComponent<AudioSource>().volume);
 						}

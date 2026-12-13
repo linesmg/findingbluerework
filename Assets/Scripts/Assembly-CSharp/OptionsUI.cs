@@ -59,26 +59,36 @@ public class OptionsUI : MonoBehaviour
 
     private Action pendingConfirmAction;
     private float lastPreviewSoundVal = -1f;
-    private Transform cachedCamera;
+    private AudioSource previewAudioSource;
+    private AudioSource[] cachedAudioSources;
+    private bool prefsDirty;
 
-    // Кэш: исходный спрайт -> перекрашенный белый спрайт.
-    // Статический, чтобы переживать пересоздание OptionsUI и не плодить текстуры.
+    private readonly Dictionary<Transform, Coroutine> activeSprings = new Dictionary<Transform, Coroutine>();
     private static readonly Dictionary<Sprite, Sprite> whiteSpriteCache = new Dictionary<Sprite, Sprite>();
 
-    // Сохранённые ссылки на «белые» версии 7 сменных спрайтов,
-    // чтобы OnSoundChanged/OnMusicChanged подставляли уже белые.
     private Sprite whiteVolumeMute, whiteVolumeLow, whiteVolumeHigh;
     private Sprite whiteMusicMute, whiteMusicLow, whiteMusicMid, whiteMusicHigh;
 
+    private void Awake()
+    {
+        previewAudioSource = gameObject.AddComponent<AudioSource>();
+        previewAudioSource.playOnAwake = false;
+        previewAudioSource.loop = false;
+        previewAudioSource.spatialBlend = 0f; // Чистый 2D звук для UI
+    }
+
     private void Start()
     {
+        if (cheatsWarningPopup != null) cheatsWarningPopup.SetActive(false);
+        if (progressButtonsGrid != null) progressButtonsGrid.SetActive(false);
+        if (cheatButtonsGrid != null) cheatButtonsGrid.SetActive(false);
+
         float savedSound = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float savedMusic = PlayerPrefs.GetFloat("MusicVolume", 1f);
         float savedSens  = PortSettings.MouseSensitivity;
 
         lastPreviewSoundVal = savedSound;
 
-        // 1) Перекрашиваем ВСЕ 7 сменных спрайтов заранее.
         whiteVolumeMute = MakeSpriteWhite(volumeMuteSprite);
         whiteVolumeLow  = MakeSpriteWhite(volumeLowSprite);
         whiteVolumeHigh = MakeSpriteWhite(volumeHighSprite);
@@ -87,7 +97,6 @@ public class OptionsUI : MonoBehaviour
         whiteMusicMid   = MakeSpriteWhite(musicMidSprite);
         whiteMusicHigh  = MakeSpriteWhite(musicHighSprite);
 
-        // 2) Перекрашиваем текущие иконки и статичные extraWhiteIcons.
         if (soundIconImage != null) soundIconImage.color = Color.white;
         if (musicIconImage != null) musicIconImage.color = Color.white;
 
@@ -97,7 +106,6 @@ public class OptionsUI : MonoBehaviour
                 MakeIconWhite(icon);
         }
 
-        // 3) Слайдеры.
         if (soundSlider != null)
         {
             soundSlider.minValue = 0f;
@@ -122,7 +130,6 @@ public class OptionsUI : MonoBehaviour
             sensitivitySlider.onValueChanged.AddListener(OnSensitivityChanged);
         }
 
-        // 4) Кнопки.
         if (cheatsButton != null)
             cheatsButton.onClick.AddListener(() => AskConfirmation(
                 "DEVELOPER CHEATS",
@@ -171,7 +178,28 @@ public class OptionsUI : MonoBehaviour
                 pendingConfirmAction = null;
             });
 
+        RefreshAudioSourcesCache();
         ApplyAll(savedSound, savedMusic, savedSens);
+        prefsDirty = false;
+    }
+
+    private void OnEnable()
+    {
+        RefreshAudioSourcesCache();
+    }
+
+    private void OnDisable()
+    {
+        if (prefsDirty)
+        {
+            PlayerPrefs.Save();
+            prefsDirty = false;
+        }
+    }
+
+    private void RefreshAudioSourcesCache()
+    {
+        cachedAudioSources = FindObjectsOfType<AudioSource>(true);
     }
 
     private void AskConfirmation(string title, string message, Action onConfirm)
@@ -185,7 +213,7 @@ public class OptionsUI : MonoBehaviour
         {
             cheatsWarningPopup.SetActive(true);
             Transform target = popupCard != null ? popupCard : cheatsWarningPopup.transform;
-            StartCoroutine(AnimateSpring(target));
+            PlaySpringAnimation(target);
         }
     }
 
@@ -193,6 +221,7 @@ public class OptionsUI : MonoBehaviour
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
         PlayerPrefs.SetInt("soundON", val > 0.01f ? 1 : 0);
+        prefsDirty = true;
 
         AudioListener.volume = 1f;
         ApplyAudioVolumes();
@@ -202,7 +231,6 @@ public class OptionsUI : MonoBehaviour
 
         if (soundIconImage != null)
         {
-            // Используем заранее перекрашенные спрайты (если есть), иначе оригиналы.
             if (val <= 0.01f && (whiteVolumeMute ?? volumeMuteSprite) != null)
                 soundIconImage.sprite = whiteVolumeMute ?? volumeMuteSprite;
             else if (val <= 0.5f && (whiteVolumeLow ?? volumeLowSprite) != null)
@@ -211,24 +239,20 @@ public class OptionsUI : MonoBehaviour
                 soundIconImage.sprite = whiteVolumeHigh ?? volumeHighSprite;
         }
 
-        if (previewSoundClip != null && val > 0.01f &&
+        if (previewSoundClip != null && previewAudioSource != null && val > 0.01f &&
             Mathf.Abs(val - lastPreviewSoundVal) >= 0.08f)
         {
-            if (cachedCamera == null && Camera.main != null)
-                cachedCamera = Camera.main.transform;
-
-            Vector3 camPos = cachedCamera != null ? cachedCamera.position : Vector3.zero;
-            AudioSource.PlayClipAtPoint(previewSoundClip, camPos, val);
+            previewAudioSource.volume = 1f;
+            previewAudioSource.PlayOneShot(previewSoundClip, val);
             lastPreviewSoundVal = val;
         }
-
-        PlayerPrefs.Save();
     }
 
     private void OnMusicChanged(float val)
     {
         PlayerPrefs.SetFloat("MusicVolume", val);
         PlayerPrefs.SetInt("musicON", val > 0.01f ? 1 : 0);
+        prefsDirty = true;
 
         ApplyAudioVolumes();
 
@@ -246,8 +270,6 @@ public class OptionsUI : MonoBehaviour
             else
                 musicIconImage.sprite = whiteMusicHigh ?? musicHighSprite;
         }
-
-        PlayerPrefs.Save();
     }
 
     private void ApplyAudioVolumes()
@@ -255,10 +277,14 @@ public class OptionsUI : MonoBehaviour
         float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
-        AudioSource[] allSources = FindObjectsOfType<AudioSource>(true);
-        foreach (AudioSource src in allSources)
+        if (cachedAudioSources == null)
+            RefreshAudioSourcesCache();
+
+        if (cachedAudioSources == null) return;
+
+        foreach (AudioSource src in cachedAudioSources)
         {
-            if (src == null) continue;
+            if (src == null || src == previewAudioSource) continue;
 
             bool isMusic = false;
             if (musicSources != null)
@@ -283,11 +309,10 @@ public class OptionsUI : MonoBehaviour
     private void OnSensitivityChanged(float val)
     {
         PortSettings.MouseSensitivity = val;
+        prefsDirty = true;
 
         if (sensitivityLabelText != null)
             sensitivityLabelText.text = $"Sensitivity: {val:F1}";
-
-        PlayerPrefs.Save();
     }
 
     private void ApplyAll(float sound, float music, float sens)
@@ -310,10 +335,20 @@ public class OptionsUI : MonoBehaviour
             cheatsButton.gameObject.SetActive(false);
 
         if (progressButtonsGrid != null)
-            StartCoroutine(AnimateSpring(progressButtonsGrid.transform));
+            PlaySpringAnimation(progressButtonsGrid.transform);
 
         if (cheatButtonsGrid != null)
-            StartCoroutine(AnimateSpring(cheatButtonsGrid.transform));
+            PlaySpringAnimation(cheatButtonsGrid.transform);
+    }
+
+    private void PlaySpringAnimation(Transform target)
+    {
+        if (target == null) return;
+
+        if (activeSprings.TryGetValue(target, out Coroutine running) && running != null)
+            StopCoroutine(running);
+
+        activeSprings[target] = StartCoroutine(AnimateSpring(target));
     }
 
     private IEnumerator AnimateSpring(Transform target)
@@ -324,7 +359,7 @@ public class OptionsUI : MonoBehaviour
         float duration = 0.28f;
         float elapsed = 0f;
 
-        while (elapsed < duration)
+        while (elapsed < duration && target != null)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
@@ -336,10 +371,13 @@ public class OptionsUI : MonoBehaviour
             yield return null;
         }
 
-        target.localScale = Vector3.one;
+        if (target != null)
+            target.localScale = Vector3.one;
+
+        activeSprings.Remove(target);
     }
 
-        public void ResetAllProgress()
+    public void ResetAllProgress()
     {
         PlayerPrefs.SetInt("MaxUnlockedLevel", 1);
         PlayerPrefs.SetInt("AllUnlocked", 0);
@@ -361,6 +399,7 @@ public class OptionsUI : MonoBehaviour
 
         PlayerPrefs.Save();
         PreviewLabs.PlayerPrefs.Flush();
+        prefsDirty = false;
 
         if (levelSelectUI == null)
             levelSelectUI = FindObjectOfType<LevelSelectUI>(true);
@@ -382,6 +421,7 @@ public class OptionsUI : MonoBehaviour
 
         PlayerPrefs.Save();
         PreviewLabs.PlayerPrefs.Flush();
+        prefsDirty = false;
 
         if (levelSelectUI == null)
             levelSelectUI = FindObjectOfType<LevelSelectUI>(true);
@@ -390,7 +430,6 @@ public class OptionsUI : MonoBehaviour
             levelSelectUI.RefreshLevelLocks();
     }
 
-
     public void ChangeGold(int delta)
     {
         const string saveUrl = "file.es?tag=gold&encrypt=true&password=enMoney";
@@ -398,19 +437,13 @@ public class OptionsUI : MonoBehaviour
         currentGold = Mathf.Max(0, currentGold + delta);
         ES2.Save(currentGold, saveUrl);
 
-        var shop = FindObjectOfType<shopcontrol1>();
+        var shop = FindObjectOfType<shopcontrol1>(true);
         if (shop != null)
             shop.moneyC = currentGold;
 
         Debug.Log($"[OptionsUI] Текущее золото (ES2): {currentGold}");
     }
 
-    // -------------------- Перекраска спрайтов в белый --------------------
-
-    /// <summary>
-    /// Возвращает белую (RGB=1,1,1) версию спрайта, сохраняя альфу.
-    /// Возвращает исходный спрайт, если перекраска невозможна.
-    /// </summary>
     private static Sprite MakeSpriteWhite(Sprite original)
     {
         if (original == null) return null;
@@ -421,7 +454,6 @@ public class OptionsUI : MonoBehaviour
         Texture2D src = original.texture;
         if (src == null || !src.isReadable)
         {
-            // Нечитаемая текстура — кэшируем оригинал, чтобы не пытаться снова.
             whiteSpriteCache[original] = original;
             return original;
         }
@@ -463,9 +495,6 @@ public class OptionsUI : MonoBehaviour
         return white;
     }
 
-    /// <summary>
-    /// Перекрашивает спрайт, назначенный на Image, в белый через кэш.
-    /// </summary>
     private static void MakeIconWhite(Image img)
     {
         if (img == null || img.sprite == null) return;

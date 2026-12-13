@@ -36,7 +36,7 @@ public class GoldGet : MonoBehaviour
 		{
 			ttp.getTenTenTenTen();
 		}
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			AudioSource.PlayClipAtPoint(sound, base.transform.position);
 		}

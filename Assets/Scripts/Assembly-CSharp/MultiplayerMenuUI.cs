@@ -49,33 +49,30 @@ public class MultiplayerMenuUI : MonoBehaviour
     public TMP_Text rulesBodyText;
     public Button rulesCloseBtn;
 
-    // Цвета
     private readonly Color activeTabColor = new Color(0.145f, 0.388f, 0.922f);   // #2563EB
     private readonly Color inactiveTabColor = new Color(0.086f, 0.133f, 0.290f); // #16224A
     private readonly Color notReadyColor = new Color(0.117f, 0.160f, 0.231f);    // #1E293B
     private readonly Color readyColor = new Color(0.117f, 0.419f, 0.278f);       // #1E6B47
 
-    // Состояние
     private bool isPvpMode = true;
     private int currentSubModeIndex = 0;
-    private string[] pvpSubModes = { "1v1 (2 Players)", "2v2 (4 Players)", "4v4 (8 Players)" };
-    private string[] coopSubModes = { "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6", "Chapter 7", "Chapter 8", "Chapter 9", "Chapter 10", "Chapter 11" };
+    private readonly string[] pvpSubModes = { "1v1 (2 Players)", "2v2 (4 Players)", "4v4 (8 Players)" };
+    private readonly string[] coopSubModes = { "Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Chapter 6", "Chapter 7", "Chapter 8", "Chapter 9", "Chapter 10", "Chapter 11" };
 
     private string currentRoomCode = "";
     private bool isReady = false;
     private int myTeam = 0; // 0 = Blue, 1 = Red
     private bool inLobby = false;
+    private Coroutine rulesSpringCoroutine;
 
     private void Start()
     {
-        // Инициализация UI
-        if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
+        // НЕ выключаем здесь multiplayerPanel — ей управляет LevelSelectUI!
         if (rulesPopup != null) rulesPopup.SetActive(false);
 
-        // Привязка кнопок
         if (rulesHelpButton != null) rulesHelpButton.onClick.AddListener(OpenRulesPopup);
         if (rulesCloseBtn != null) rulesCloseBtn.onClick.AddListener(CloseRulesPopup);
-        
+
         if (modePvpButton != null) modePvpButton.onClick.AddListener(() => SetMode(true));
         if (modeCoopButton != null) modeCoopButton.onClick.AddListener(() => SetMode(false));
         if (prevSubModeButton != null) prevSubModeButton.onClick.AddListener(() => ChangeSubMode(-1));
@@ -85,21 +82,30 @@ public class MultiplayerMenuUI : MonoBehaviour
         if (joinCodeButton != null) joinCodeButton.onClick.AddListener(OnJoinCodeClicked);
         if (hostIpButton != null) hostIpButton.onClick.AddListener(OnHostIpClicked);
         if (joinIpButton != null) joinIpButton.onClick.AddListener(OnJoinIpClicked);
-        
+
         if (copyCodeButton != null) copyCodeButton.onClick.AddListener(OnCopyCodeClicked);
         if (switchTeamBtn != null) switchTeamBtn.onClick.AddListener(OnSwitchTeamClicked);
         if (readyBtn != null) readyBtn.onClick.AddListener(OnReadyClicked);
         if (startMatchBtn != null) startMatchBtn.onClick.AddListener(OnStartMatchClicked);
         if (leaveRoomBtn != null) leaveRoomBtn.onClick.AddListener(OnLeaveRoomClicked);
 
-        // Инициализация лобби
-        for (int i = 0; i < playerSlotObjects.Length; i++)
+        if (playerSlotObjects != null)
         {
-            if (playerSlotObjects[i] != null) playerSlotObjects[i].SetActive(false);
+            for (int i = 0; i < playerSlotObjects.Length; i++)
+            {
+                if (playerSlotObjects[i] != null) playerSlotObjects[i].SetActive(false);
+            }
         }
+
+        if (roomHeaderText != null) roomHeaderText.text = "";
 
         UpdateModeUI();
         UpdateLobbyUI();
+    }
+
+    private void OnDisable()
+    {
+        if (rulesPopup != null) rulesPopup.SetActive(false);
     }
 
     // ================= РЕЖИМЫ =================
@@ -108,33 +114,30 @@ public class MultiplayerMenuUI : MonoBehaviour
         isPvpMode = pvp;
         currentSubModeIndex = 0;
         UpdateModeUI();
+        UpdateLobbyUI();
+
+        if (inLobby)
+            UpdateSlotTeam(0);
     }
 
     private void ChangeSubMode(int direction)
     {
-        if (isPvpMode)
-        {
-            currentSubModeIndex = (currentSubModeIndex + direction + pvpSubModes.Length) % pvpSubModes.Length;
-            subModeText.text = pvpSubModes[currentSubModeIndex];
-        }
-        else
-        {
-            currentSubModeIndex = (currentSubModeIndex + direction + coopSubModes.Length) % coopSubModes.Length;
-            subModeText.text = coopSubModes[currentSubModeIndex];
-        }
+        string[] list = isPvpMode ? pvpSubModes : coopSubModes;
+        currentSubModeIndex = (currentSubModeIndex + direction + list.Length) % list.Length;
+
+        if (subModeText != null)
+            subModeText.text = list[currentSubModeIndex];
     }
 
     private void UpdateModeUI()
     {
-        // Цвета вкладок
-        if (modePvpButton != null) modePvpButton.GetComponent<Image>().color = isPvpMode ? activeTabColor : inactiveTabColor;
-        if (modeCoopButton != null) modeCoopButton.GetComponent<Image>().color = isPvpMode ? inactiveTabColor : activeTabColor;
+        SetButtonColor(modePvpButton, isPvpMode ? activeTabColor : inactiveTabColor);
+        SetButtonColor(modeCoopButton, isPvpMode ? inactiveTabColor : activeTabColor);
 
-        // Текст подрежима
         if (subModeText != null)
         {
-            if (isPvpMode) subModeText.text = pvpSubModes[currentSubModeIndex];
-            else subModeText.text = coopSubModes[currentSubModeIndex];
+            string[] list = isPvpMode ? pvpSubModes : coopSubModes;
+            subModeText.text = list[currentSubModeIndex];
         }
     }
 
@@ -142,74 +145,59 @@ public class MultiplayerMenuUI : MonoBehaviour
     private void OnCreateRoomClicked()
     {
         currentRoomCode = GenerateRoomCode();
-        inLobby = true;
-        if (roomHeaderText != null) roomHeaderText.text = "CODE: " + currentRoomCode;
-        
-        // Включаем слот 0 для локального игрока
-        if (playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
-        {
-            playerSlotObjects[0].SetActive(true);
-            if (slotNameTexts.Length > 0 && slotNameTexts[0] != null)
-                slotNameTexts[0].text = string.IsNullOrEmpty(nicknameInput.text) ? "Player 1" : nicknameInput.text;
-            UpdateSlotTeam(0);
-            UpdateSlotStatus(0, "Waiting");
-        }
-        UpdateLobbyUI();
+        EnterLocalLobby("CODE: " + currentRoomCode);
     }
 
     private void OnJoinCodeClicked()
     {
-        // Заглушка: имитируем вход
-        if (string.IsNullOrEmpty(roomCodeInput.text)) return;
-        inLobby = true;
-        currentRoomCode = roomCodeInput.text;
-        if (roomHeaderText != null) roomHeaderText.text = "JOINED: " + currentRoomCode;
-        
-        if (playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
-        {
-            playerSlotObjects[0].SetActive(true);
-            if (slotNameTexts.Length > 0 && slotNameTexts[0] != null)
-                slotNameTexts[0].text = string.IsNullOrEmpty(nicknameInput.text) ? "Player 1" : nicknameInput.text;
-            UpdateSlotTeam(0);
-            UpdateSlotStatus(0, "Waiting");
-        }
-        UpdateLobbyUI();
+        string code = roomCodeInput != null ? roomCodeInput.text.Trim() : "";
+        if (string.IsNullOrEmpty(code)) return;
+
+        currentRoomCode = code;
+        EnterLocalLobby("JOINED: " + currentRoomCode);
     }
 
     private void OnHostIpClicked()
     {
         string ip = GetLocalIPv4();
         currentRoomCode = ip;
-        inLobby = true;
-        if (roomHeaderText != null) roomHeaderText.text = "LAN IP: " + ip;
-        
-        if (playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
-        {
-            playerSlotObjects[0].SetActive(true);
-            if (slotNameTexts.Length > 0 && slotNameTexts[0] != null)
-                slotNameTexts[0].text = string.IsNullOrEmpty(nicknameInput.text) ? "Player 1" : nicknameInput.text;
-            UpdateSlotTeam(0);
-            UpdateSlotStatus(0, "Waiting");
-        }
-        UpdateLobbyUI();
+        EnterLocalLobby("LAN IP: " + ip);
     }
 
     private void OnJoinIpClicked()
     {
-        if (string.IsNullOrEmpty(ipAddressInput.text)) return;
+        string ip = ipAddressInput != null ? ipAddressInput.text.Trim() : "";
+        if (string.IsNullOrEmpty(ip)) return;
+
+        currentRoomCode = ip;
+        EnterLocalLobby("JOINED IP: " + currentRoomCode);
+    }
+
+    private void EnterLocalLobby(string header)
+    {
         inLobby = true;
-        currentRoomCode = ipAddressInput.text;
-        if (roomHeaderText != null) roomHeaderText.text = "JOINED IP: " + currentRoomCode;
-        
-        if (playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
+        isReady = false;
+        myTeam = 0;
+
+        if (roomHeaderText != null) roomHeaderText.text = header;
+
+        if (playerSlotObjects != null && playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
         {
             playerSlotObjects[0].SetActive(true);
-            if (slotNameTexts.Length > 0 && slotNameTexts[0] != null)
-                slotNameTexts[0].text = string.IsNullOrEmpty(nicknameInput.text) ? "Player 1" : nicknameInput.text;
+            if (slotNameTexts != null && slotNameTexts.Length > 0 && slotNameTexts[0] != null)
+                slotNameTexts[0].text = GetPlayerNickname();
+
             UpdateSlotTeam(0);
             UpdateSlotStatus(0, "Waiting");
         }
+
         UpdateLobbyUI();
+    }
+
+    private string GetPlayerNickname()
+    {
+        string nick = nicknameInput != null ? nicknameInput.text.Trim() : "";
+        return string.IsNullOrEmpty(nick) ? "Player 1" : nick;
     }
 
     private void OnCopyCodeClicked()
@@ -223,6 +211,7 @@ public class MultiplayerMenuUI : MonoBehaviour
 
     private void OnSwitchTeamClicked()
     {
+        if (!isPvpMode) return;
         myTeam = myTeam == 0 ? 1 : 0;
         UpdateSlotTeam(0);
     }
@@ -231,15 +220,12 @@ public class MultiplayerMenuUI : MonoBehaviour
     {
         isReady = !isReady;
         UpdateSlotStatus(0, isReady ? "READY" : "Waiting");
-        
-        if (readyBtn != null)
-            readyBtn.GetComponent<Image>().color = isReady ? readyColor : notReadyColor;
+        UpdateLobbyUI();
     }
 
     private void OnStartMatchClicked()
     {
         if (!isReady) return;
-        // Заглушка для запуска
         Debug.Log("[Multiplayer] Starting match with mode: " + (isPvpMode ? "PvP" : "Coop") + " SubMode: " + currentSubModeIndex);
     }
 
@@ -248,32 +234,63 @@ public class MultiplayerMenuUI : MonoBehaviour
         inLobby = false;
         currentRoomCode = "";
         isReady = false;
+        myTeam = 0;
+
         if (roomHeaderText != null) roomHeaderText.text = "";
-        foreach (var slot in playerSlotObjects) if (slot != null) slot.SetActive(false);
+
+        if (playerSlotObjects != null)
+        {
+            foreach (var slot in playerSlotObjects)
+                if (slot != null) slot.SetActive(false);
+        }
+
         UpdateLobbyUI();
     }
 
     private void UpdateLobbyUI()
     {
-        // Управление видимостью кнопок (можно расширить)
-        if (switchTeamBtn != null) switchTeamBtn.gameObject.SetActive(inLobby);
-        if (readyBtn != null) readyBtn.gameObject.SetActive(inLobby);
-        if (startMatchBtn != null) startMatchBtn.gameObject.SetActive(inLobby);
+        if (copyCodeButton != null) copyCodeButton.gameObject.SetActive(inLobby);
+        if (switchTeamBtn != null) switchTeamBtn.gameObject.SetActive(inLobby && isPvpMode);
+        if (readyBtn != null)
+        {
+            readyBtn.gameObject.SetActive(inLobby);
+            SetButtonColor(readyBtn, isReady ? readyColor : notReadyColor);
+        }
+        if (startMatchBtn != null)
+        {
+            startMatchBtn.gameObject.SetActive(inLobby);
+            startMatchBtn.interactable = isReady;
+        }
         if (leaveRoomBtn != null) leaveRoomBtn.gameObject.SetActive(inLobby);
     }
 
     private void UpdateSlotTeam(int slotIndex)
     {
-        if (slotIndex < slotTeamTexts.Length && slotTeamTexts[slotIndex] != null)
-            slotTeamTexts[slotIndex].text = myTeam == 0 ? "Blue" : "Red";
-        if (slotIndex < slotTeamTexts.Length && slotTeamTexts[slotIndex] != null)
-            slotTeamTexts[slotIndex].color = myTeam == 0 ? Color.cyan : Color.red;
+        if (slotTeamTexts == null || slotIndex >= slotTeamTexts.Length || slotTeamTexts[slotIndex] == null)
+            return;
+
+        if (!isPvpMode)
+        {
+            slotTeamTexts[slotIndex].text = "Co-op";
+            slotTeamTexts[slotIndex].color = Color.cyan;
+            return;
+        }
+
+        slotTeamTexts[slotIndex].text = myTeam == 0 ? "Blue" : "Red";
+        slotTeamTexts[slotIndex].color = myTeam == 0 ? Color.cyan : Color.red;
     }
 
     private void UpdateSlotStatus(int slotIndex, string status)
     {
-        if (slotIndex < slotStatusTexts.Length && slotStatusTexts[slotIndex] != null)
+        if (slotStatusTexts != null && slotIndex < slotStatusTexts.Length && slotStatusTexts[slotIndex] != null)
             slotStatusTexts[slotIndex].text = status;
+    }
+
+    private static void SetButtonColor(Button btn, Color color)
+    {
+        if (btn == null) return;
+        Image img = btn.GetComponent<Image>();
+        if (img != null) img.color = color;
     }
 
     private string GenerateRoomCode()
@@ -304,10 +321,11 @@ public class MultiplayerMenuUI : MonoBehaviour
     {
         if (rulesPopup == null) return;
         rulesPopup.SetActive(true);
+
         if (rulesTitleText != null) rulesTitleText.text = "MULTIPLAYER RULES";
         if (rulesBodyText != null)
         {
-            rulesBodyText.text = 
+            rulesBodyText.text =
                 "<b>PVP ARENA:</b>\n" +
                 "- Team Deathmatch 1v1 up to 4v4.\n" +
                 "- Earn points for each frag.\n" +
@@ -317,7 +335,12 @@ public class MultiplayerMenuUI : MonoBehaviour
                 "- Enemies and doors are synchronized.\n" +
                 "- Friendly fire is disabled.";
         }
-        if (rulesPopupCard != null) StartCoroutine(AnimateSpring(rulesPopupCard));
+
+        if (rulesPopupCard != null)
+        {
+            if (rulesSpringCoroutine != null) StopCoroutine(rulesSpringCoroutine);
+            rulesSpringCoroutine = StartCoroutine(AnimateSpring(rulesPopupCard));
+        }
     }
 
     private void CloseRulesPopup()
@@ -331,7 +354,7 @@ public class MultiplayerMenuUI : MonoBehaviour
         float duration = 0.28f;
         float elapsed = 0f;
 
-        while (elapsed < duration)
+        while (elapsed < duration && target != null)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
@@ -342,6 +365,10 @@ public class MultiplayerMenuUI : MonoBehaviour
             target.localScale = new Vector3(scale, scale, 1f);
             yield return null;
         }
-        target.localScale = Vector3.one;
+
+        if (target != null)
+            target.localScale = Vector3.one;
+
+        rulesSpringCoroutine = null;
     }
 }

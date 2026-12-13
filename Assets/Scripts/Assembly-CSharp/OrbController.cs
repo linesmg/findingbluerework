@@ -66,7 +66,7 @@ public class OrbController : MonoBehaviour
 		{
 			return;
 		}
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			flySound.GetComponent<AudioSource>().volume = 0.3f;
 		}

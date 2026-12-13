@@ -664,7 +664,7 @@ public class WeaponManager : MonoBehaviour
         }
     }
 
-    private static int PressedNumberKey()
+       private static int PressedNumberKey()
     {
         for (int i = 0; i < 10; i++)
         {
@@ -672,8 +672,11 @@ public class WeaponManager : MonoBehaviour
             KeyCode key2 = ((i != 9) ? ((KeyCode)(257 + i)) : KeyCode.Keypad0);
             if (Input.GetKeyDown(key) || Input.GetKeyDown(key2)) return i;
         }
+        if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) return 10;
         return -1;
     }
+
+
 
     public virtual void DeselectWeapon()
     {

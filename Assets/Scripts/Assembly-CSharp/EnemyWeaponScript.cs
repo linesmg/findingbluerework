@@ -709,6 +709,9 @@ public class EnemyWeaponScript : MonoBehaviour
 
 	private SaveTool stScript;
 
+	private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
+	private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
+
 	public EnemyWeaponScript()
 	{
 		currentMode = fireMode.semi;
@@ -751,12 +754,19 @@ public class EnemyWeaponScript : MonoBehaviour
 
 	public virtual void Awake()
 	{
-		stScript = (SaveTool)GameObject.Find("SaveTool").GetComponent("SaveTool");
+		GameObject saveObj = GameObject.Find("SaveTool");
+		if (saveObj != null)
+		{
+			stScript = (SaveTool)saveObj.GetComponent("SaveTool");
+		}
 	}
 
 	public virtual void Start()
 	{
-		damage = (int)((float)damage * stScript.enemyF);
+		if (stScript != null)
+		{
+			damage = (int)((float)damage * stScript.enemyF);
+		}
 		weaponCamera = GameObject.FindWithTag("WeaponCamera");
 		mainCamera = GameObject.FindWithTag("MainCamera");
 		player = GameObject.FindWithTag("Player");
@@ -943,18 +953,6 @@ public class EnemyWeaponScript : MonoBehaviour
 		}
 		GUI.skin = mySkin;
 		GUIStyle gUIStyle = mySkin.customStyles[0];
-		if (ammoMode != Ammo.Magazines || (firstMode != fireMode.none && firstMode != fireMode.launcher) || secondMode == fireMode.none || secondMode != fireMode.launcher)
-		{
-		}
-		if (ammoMode != Ammo.Bullets || (firstMode != fireMode.none && firstMode != fireMode.launcher) || secondMode == fireMode.none || secondMode != fireMode.launcher)
-		{
-		}
-		if (firstMode != fireMode.none || secondMode != fireMode.none)
-		{
-		}
-		if (secondMode == fireMode.launcher || firstMode == fireMode.launcher)
-		{
-		}
 		if (crosshairFirstModeHorizontal != null && currentMode != fireMode.launcher)
 		{
 			int width = crosshairFirstModeHorizontal.width;
@@ -1096,9 +1094,9 @@ public class EnemyWeaponScript : MonoBehaviour
 				hitInfo.collider.SendMessage("PlayerDamage", damage, SendMessageOptions.DontRequireReceiver);
 			}
 		}
-		if (stScript.soundOn == 0)
+		if (SoundOn)
 		{
-			PlayAudioClip(soundFire, base.transform.position, 0.7f);
+			PlayAudioClip(soundFire, base.transform.position, 0.7f * SoundVolume);
 		}
 		m_LastFrameShot = Time.frameCount;
 		bulletsLeft--;
@@ -1106,6 +1104,7 @@ public class EnemyWeaponScript : MonoBehaviour
 
 	public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
 	{
+		if (clip == null) return null;
 		GameObject gameObject = new GameObject("One shot audio");
 		gameObject.transform.position = position;
 		AudioSource audioSource = (AudioSource)gameObject.AddComponent(typeof(AudioSource));
@@ -1113,7 +1112,7 @@ public class EnemyWeaponScript : MonoBehaviour
 		audioSource.volume = volume;
 		audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
 		audioSource.Play();
-		UnityEngine.Object.Destroy(gameObject, clip.length);
+		UnityEngine.Object.Destroy(gameObject, (clip.length / Mathf.Max(0.1f, audioSource.pitch)) + 0.05f);
 		return audioSource;
 	}
 

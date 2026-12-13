@@ -254,7 +254,7 @@ public class WayAI : MonoBehaviour
 				}
 				attackTime = Time.time + attackRepeatTime;
 				AudioSource audioSource = GetComponent<AudioSource>();
-				if (stScript != null && stScript.soundOn == 0 && audioSource != null && attack != null)
+				if (stScript != null && stScript.soundOn != 0 && audioSource != null && attack != null)
 				{
 					float volume = audioSource.volume;
 					float volumeScale = (volume > 0f) ? (1f / volume) : 1f;

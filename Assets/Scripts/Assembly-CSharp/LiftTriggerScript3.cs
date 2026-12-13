@@ -118,7 +118,7 @@ public class LiftTriggerScript3 : MonoBehaviour
 
 	public virtual void Up()
 	{
-		if (stScript != null && stScript.soundOn == 0 && liftSound != null)
+		if (stScript != null && stScript.soundOn != 0 && liftSound != null)
 		{
 			AudioSource.PlayClipAtPoint(liftSound, base.transform.position);
 		}
@@ -129,7 +129,7 @@ public class LiftTriggerScript3 : MonoBehaviour
 
 	public virtual void Down()
 	{
-		if (stScript != null && stScript.soundOn == 0 && liftSound != null)
+		if (stScript != null && stScript.soundOn != 0 && liftSound != null)
 		{
 			AudioSource.PlayClipAtPoint(liftSound, base.transform.position);
 		}

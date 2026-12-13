@@ -12,12 +12,14 @@ public class GrenadeScript : MonoBehaviour
     public string grenadePull = "GrenadePull";
     public AudioClip soundDraw;
 
+    [Header("Throw Timing")]
+    public float throwAnimSpeed = 1.6f;
+    [Range(0.05f, 0.95f)]
+    public float throwReleasePoint = 0.5f;
+    public float postThrowDelay = 0.05f;
+
     public float throwForce = 15f;
     public float powerIncreaseSpeed = 80f;
-    private float powerBarFullWidth = 100f;
-    private float thePower;
-    private bool increasing;
-    private bool throwingGrenade;
 
     public Rigidbody grenade;
     public Transform spawnPos;
@@ -30,7 +32,16 @@ public class GrenadeScript : MonoBehaviour
     private SaveTool stScript;
     public itemStatus item;
 
-    public bool NoLimits => PreviewLabs.PlayerPrefs.GetInt("w4") == 1;
+    private bool throwingGrenade;
+
+    public bool NoLimits
+    {
+        get
+        {
+            try { return PreviewLabs.PlayerPrefs.GetInt("w5", 0) == 1; }
+            catch { return false; }
+        }
+    }
 
     public virtual void Awake()
     {
@@ -39,6 +50,23 @@ public class GrenadeScript : MonoBehaviour
 
         GameObject itemObj = GameObject.Find("02ItemStatus");
         if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
+    }
+
+    public virtual void Start()
+    {
+        if (weaponAnim != null)
+        {
+            Animation anim = weaponAnim.GetComponent<Animation>();
+            if (anim != null)
+            {
+                if (!string.IsNullOrEmpty(idleAnim) && anim[idleAnim] != null)
+                    anim[idleAnim].wrapMode = WrapMode.Loop;
+                if (!string.IsNullOrEmpty(grenadeThrow) && anim[grenadeThrow] != null)
+                    anim[grenadeThrow].wrapMode = WrapMode.Once;
+                if (!string.IsNullOrEmpty(DrawAnimation) && anim[DrawAnimation] != null)
+                    anim[DrawAnimation].wrapMode = WrapMode.Once;
+            }
+        }
     }
 
     public virtual void OnEnable()
@@ -55,9 +83,7 @@ public class GrenadeScript : MonoBehaviour
     {
         StopAllCoroutines();
         selected = false;
-        increasing = false;
         throwingGrenade = false;
-        thePower = 0f;
         if (grenadeRenderer != null)
             grenadeRenderer.enabled = NoLimits || (item != null && item.a6 > 0);
     }
@@ -82,24 +108,40 @@ public class GrenadeScript : MonoBehaviour
     public virtual IEnumerator ThrowGrenade(float power)
     {
         throwingGrenade = true;
-        PlayAnimClean(grenadeThrow, 1f);
 
-        yield return new WaitForSeconds(0.22f);
+        float speed = throwAnimSpeed > 0.05f ? throwAnimSpeed : 1.6f;
+        float animDuration = GetClipDuration(grenadeThrow, speed, 0.45f);
+        float releaseDelay = animDuration * Mathf.Clamp(throwReleasePoint, 0.05f, 0.95f);
+        float restDelay = Mathf.Max(0.05f, animDuration - releaseDelay) + Mathf.Max(0f, postThrowDelay);
+
+        PlayAnimClean(grenadeThrow, speed, WrapMode.Once);
+
+        yield return new WaitForSeconds(releaseDelay);
 
         if (grenadeRenderer != null) grenadeRenderer.enabled = false;
 
-        Camera cam = Camera.main != null ? Camera.main : FindObjectOfType<Camera>();
+        Camera cam = Camera.main;
+        if (cam == null)
+        {
+#if UNITY_2023_1_OR_NEWER
+            cam = FindFirstObjectByType<Camera>();
+#else
+            cam = FindObjectOfType<Camera>();
+#endif
+        }
+
+        Transform fallbackOrigin = spawnPos != null ? spawnPos : transform;
         Vector3 startPos = cam != null
             ? cam.transform.position + cam.transform.forward * 0.6f + cam.transform.right * 0.12f
-            : spawnPos.position;
-        Quaternion startRot = cam != null ? cam.transform.rotation : spawnPos.rotation;
+            : fallbackOrigin.position;
+        Quaternion startRot = cam != null ? cam.transform.rotation : fallbackOrigin.rotation;
 
         if (grenade != null)
         {
             Rigidbody instantGrenade = Instantiate(grenade, startPos, startRot);
             Vector3 fwd = cam != null
                 ? (cam.transform.forward + Vector3.up * 0.08f).normalized
-                : (spawnPos.forward + Vector3.up * 0.08f).normalized;
+                : (fallbackOrigin.forward + Vector3.up * 0.08f).normalized;
             instantGrenade.AddForce(fwd * 2.0f * throwForce, ForceMode.Impulse);
 
             Collider myCollider = transform.root.GetComponent<Collider>();
@@ -111,7 +153,7 @@ public class GrenadeScript : MonoBehaviour
         if (!NoLimits && item != null)
             item.a6 = Mathf.Max(0, item.a6 - 1);
 
-        yield return new WaitForSeconds(0.95f);
+        yield return new WaitForSeconds(restDelay);
 
         throwingGrenade = false;
         StartCoroutine(DrawWeapon());
@@ -119,28 +161,32 @@ public class GrenadeScript : MonoBehaviour
 
     public virtual IEnumerator DrawWeapon()
     {
-        thePower = 0f;
-        increasing = false;
         selected = false;
 
-        bool hasGrenade = NoLimits || (item != null && item.a6 > 0) || (item != null && item.weapon5 == 1);
+        bool hasGrenade = NoLimits || (item != null && item.a6 > 0);
         if (grenadeRenderer != null)
             grenadeRenderer.enabled = hasGrenade;
 
-        if (stScript == null || stScript.soundOn == 0)
+        float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        bool soundEnabled = soundVol > 0.01f && (stScript == null || stScript.soundOn != 0);
+        if (soundEnabled)
         {
-            AudioSource audio = GetComponent<AudioSource>();
-            if (audio != null && soundDraw != null)
+            AudioSource audioSrc = GetComponent<AudioSource>();
+            if (audioSrc != null && soundDraw != null)
             {
-                audio.clip = soundDraw;
-                audio.Play();
+                audioSrc.volume = soundVol;
+                audioSrc.clip = soundDraw;
+                audioSrc.Play();
             }
         }
 
-        PlayAnimClean(DrawAnimation, drawSpeed > 0f ? drawSpeed : 1f);
-        yield return new WaitForSeconds(0.6f);
+        float dSpeed = drawSpeed > 0f ? drawSpeed : 1f;
+        float drawDuration = Mathf.Clamp(GetClipDuration(DrawAnimation, dSpeed, 0.35f), 0.15f, 0.6f);
+        PlayAnimClean(DrawAnimation, dSpeed, WrapMode.Once, true);
 
-        PlayAnimClean(idleAnim, 1f);
+        yield return new WaitForSeconds(drawDuration);
+
+        PlayAnimClean(idleAnim, 1f, WrapMode.Loop, true);
         selected = true;
     }
 
@@ -149,15 +195,32 @@ public class GrenadeScript : MonoBehaviour
         ResetState();
     }
 
-    private void PlayAnimClean(string clipName, float speed)
+    private float GetClipDuration(string clipName, float speed, float fallback)
+    {
+        if (weaponAnim == null || string.IsNullOrEmpty(clipName)) return fallback;
+        Animation anim = weaponAnim.GetComponent<Animation>();
+        if (anim == null || anim[clipName] == null || anim[clipName].clip == null) return fallback;
+        return anim[clipName].clip.length / Mathf.Max(0.1f, speed);
+    }
+
+    private void PlayAnimClean(string clipName, float speed, WrapMode wrap = WrapMode.Once, bool crossFade = false)
     {
         if (weaponAnim == null || string.IsNullOrEmpty(clipName)) return;
         Animation anim = weaponAnim.GetComponent<Animation>();
         if (anim == null || anim[clipName] == null) return;
-        anim.Stop();
+
+        anim[clipName].wrapMode = wrap;
         anim[clipName].speed = speed;
-        anim.Rewind(clipName);
-        anim.Play(clipName, PlayMode.StopAll);
+        if (crossFade)
+        {
+            anim.CrossFade(clipName, 0.1f);
+        }
+        else
+        {
+            anim.Stop();
+            anim.Rewind(clipName);
+            anim.Play(clipName, PlayMode.StopAll);
+        }
     }
 
     public virtual void Main() { }

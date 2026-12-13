@@ -40,7 +40,7 @@ public class WayAI2 : MonoBehaviour
 				else
 				{
 					_0024self__00241023.target.SendMessage("PlayerDamage", _0024self__00241023.hitPoints);
-					if (_0024self__00241023.stScript.soundOn == 0)
+					if (_0024self__00241023.stScript.soundOn != 0)
 					{
 						_0024self__00241023.GetComponent<AudioSource>().PlayOneShot(_0024self__00241023.attack, 1f / _0024self__00241023.GetComponent<AudioSource>().volume);
 					}

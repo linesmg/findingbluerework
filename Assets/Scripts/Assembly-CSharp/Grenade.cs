@@ -85,9 +85,10 @@ public class Grenade : MonoBehaviour
     public virtual void PlaySound()
     {
         AudioSource audio = GetComponent<AudioSource>();
-        if (audio != null && nearSounds != null && (stScript == null || stScript.soundOn == 0))
+        float vol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        if (audio != null && nearSounds != null && vol > 0.01f && (stScript == null || stScript.soundOn != 0))
         {
-            audio.PlayOneShot(nearSounds);
+            audio.PlayOneShot(nearSounds, vol);
         }
     }
 

@@ -214,7 +214,7 @@ public class MachineGun : MonoBehaviour
 				muzzleFlash2.transform.localRotation = Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward);
 				muzzleFlash.enabled = true;
 				muzzleFlash2.enabled = true;
-				if (stScript.soundOn == 0 && (bool)GetComponent<AudioSource>() && !GetComponent<AudioSource>().isPlaying)
+				if (stScript.soundOn != 0 && (bool)GetComponent<AudioSource>() && !GetComponent<AudioSource>().isPlaying)
 				{
 					GetComponent<AudioSource>().Play();
 				}
@@ -223,7 +223,7 @@ public class MachineGun : MonoBehaviour
 			{
 				muzzleFlash.enabled = false;
 				muzzleFlash2.enabled = false;
-				if (stScript.soundOn == 0 && (bool)GetComponent<AudioSource>())
+				if (stScript.soundOn != 0 && (bool)GetComponent<AudioSource>())
 				{
 					GetComponent<AudioSource>().Stop();
 				}
@@ -233,7 +233,7 @@ public class MachineGun : MonoBehaviour
 		{
 			muzzleFlash.enabled = false;
 			muzzleFlash2.enabled = false;
-			if (stScript.soundOn == 0 && (bool)GetComponent<AudioSource>())
+			if (stScript.soundOn != 0 && (bool)GetComponent<AudioSource>())
 			{
 				GetComponent<AudioSource>().Stop();
 			}

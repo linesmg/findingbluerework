@@ -104,7 +104,7 @@ public class PlayerDamageNew : MonoBehaviour
         if (hitPoints <= 0f) return;
 
         hitPoints -= damage;
-        if (stScript == null || stScript.soundOn == 0)
+        if (stScript == null || stScript.soundOn != 0)
         {
             StartCoroutine(PlaySound());
         }

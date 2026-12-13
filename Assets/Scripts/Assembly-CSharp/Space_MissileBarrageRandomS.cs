@@ -451,7 +451,7 @@ public class Space_MissileBarrageRandomS : MonoBehaviour
 
 	public virtual void PlaySound()
 	{
-		if (stScript.soundOn == 0)
+		if (stScript.soundOn != 0)
 		{
 			GetComponent<AudioSource>().PlayOneShot(Sound);
 		}

@@ -40,13 +40,15 @@ public class AI : MonoBehaviour
 				}
 				else
 				{
-					if (_0024self__0024316.stScript != null && _0024self__0024316.stScript.soundOn == 0)
+					float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+					bool soundOn = soundVol > 0.01f && (_0024self__0024316.stScript == null || _0024self__0024316.stScript.soundOn != 0);
+					if (soundOn)
 					{
 						AudioSource audioSource = _0024self__0024316.GetComponent<AudioSource>();
 						if (audioSource != null && _0024self__0024316.attack != null)
 						{
 							float volume = audioSource.volume;
-							float volumeScale = (volume > 0f) ? (1f / volume) : 1f;
+							float volumeScale = (volume > 0f) ? (soundVol / volume) : soundVol;
 							audioSource.PlayOneShot(_0024self__0024316.attack, volumeScale);
 						}
 					}

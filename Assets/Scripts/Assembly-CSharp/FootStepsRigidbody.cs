@@ -19,6 +19,9 @@ public class FootStepsRigidbody : MonoBehaviour
     private Rigidbody rb;
     private AudioSource audioSrc;
 
+    private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
+    private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
+
     public virtual void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -26,6 +29,12 @@ public class FootStepsRigidbody : MonoBehaviour
 
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
+    }
+
+    public virtual void OnDisable()
+    {
+        StopAllCoroutines();
+        step = true;
     }
 
     public virtual void OnCollisionStay(Collision col)
@@ -80,11 +89,11 @@ public class FootStepsRigidbody : MonoBehaviour
     {
         if (audioSrc == null || clips == null || clips.Length == 0) yield break;
 
-        if (stScript == null || stScript.soundOn == 0)
+        if (SoundOn)
         {
             step = false;
             audioSrc.clip = clips[Random.Range(0, clips.Length)];
-            audioSrc.volume = isRunning ? 0.3f : 0.1f;
+            audioSrc.volume = (isRunning ? 0.3f : 0.1f) * SoundVolume;
             audioSrc.Play();
             yield return new WaitForSeconds(isRunning ? audioStepLengthRun : audioStepLengthWalk);
             step = true;

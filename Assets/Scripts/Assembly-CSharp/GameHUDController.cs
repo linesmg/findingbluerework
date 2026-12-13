@@ -114,8 +114,10 @@ public class GameHUDController : MonoBehaviour
     private static Material goodSkyCache;
     private AudioSource sceneMusicSource;
     private AudioSource[] cachedAudioSources;
-    private float lastAppliedSoundVol = -1f;
-    private float lastAppliedMusicVol = -1f;
+    private float nextAudioSyncTime;
+    private bool prefsDirty;
+    private Coroutine pauseSpringCoroutine;
+    private Coroutine endSpringCoroutine;
 
     private void Awake()
     {
@@ -143,9 +145,22 @@ public class GameHUDController : MonoBehaviour
         if (itemObj != null) item = itemObj.GetComponent<itemStatus>();
 
         GameObject scoreObj = GameObject.Find("ScoreManager");
-        if (scoreObj != null) scoreManagerScript = scoreObj.GetComponent<MonoBehaviour>();
+        if (scoreObj != null)
+        {
+            foreach (var comp in scoreObj.GetComponents<MonoBehaviour>())
+            {
+                if (comp == null) continue;
+                if (GetFieldCached(comp.GetType(), "currentCount") != null)
+                {
+                    scoreManagerScript = comp;
+                    break;
+                }
+            }
+            if (scoreManagerScript == null)
+                scoreManagerScript = scoreObj.GetComponent<MonoBehaviour>();
+        }
 
-        weaponManager = FindObjectOfType<WeaponManager>();
+        weaponManager = FindFirst<WeaponManager>();
         ParseSceneName(SceneManager.GetActiveScene().name);
     }
 
@@ -154,9 +169,10 @@ public class GameHUDController : MonoBehaviour
         MobileInputBridge.OnMobileUIChanged += UpdateMobileUIVisibility;
     }
 
-        private void OnDisable()
+    private void OnDisable()
     {
         MobileInputBridge.OnMobileUIChanged -= UpdateMobileUIVisibility;
+        FlushDirtyPrefs();
 
         Time.timeScale = 1f;
         AudioListener.pause = false;
@@ -174,7 +190,6 @@ public class GameHUDController : MonoBehaviour
             scaler.matchWidthOrHeight = 1f;
         }
 
-        // Вызываем один раз при старте
         UpdateMobileUIVisibility();
 
         EnsureValidSkybox();
@@ -204,20 +219,22 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
 
         float initSoundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
-        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        float initMusicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
+        SaveTool[] allSaveTools = FindAll<SaveTool>(true);
         for (int i = 0; i < allSaveTools.Length; i++)
         {
-            SaveTool st = allSaveTools[i] as SaveTool;
-            if (st != null) st.soundOn = initSoundVol > 0.01f ? 1 : 0;
+            if (allSaveTools[i] != null)
+            {
+                allSaveTools[i].soundOn = initSoundVol > 0.01f ? 1 : 0;
+                allSaveTools[i].musicOn = initMusicVol > 0.01f ? 1 : 0;
+            }
         }
-
 
         BoostMobileTouchTargets();
         RefreshAudioSourceCache();
         UpdateHealthFromScript();
         UpdateHealthUI();
         ApplyAudioVolumes();
-
     }
 
     private void UpdateMobileUIVisibility()
@@ -237,9 +254,6 @@ public class GameHUDController : MonoBehaviour
             }
         }
     }
-
-    // ... ОСТАЛЬНОЙ КОД (InitializeMaxHp, WireButtons, Update, LateUpdate и т.д.)
-    // остается БЕЗ ИЗМЕНЕНИЙ, как в предыдущих ответах
 
     private void InitializeMaxHp()
     {
@@ -330,14 +344,18 @@ public class GameHUDController : MonoBehaviour
             return;
         }
 
-        if (isGameOver) return;
-        if (isPaused) return;
+        if (isGameOver || isPaused) return;
 
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
         UpdateKills();
         CheckWinLoseConditions();
-        SyncLiveOneShotAudio();
+
+        if (Time.unscaledTime >= nextAudioSyncTime)
+        {
+            nextAudioSyncTime = Time.unscaledTime + 0.15f;
+            SyncLiveOneShotAudio();
+        }
     }
 
     private void LateUpdate()
@@ -365,12 +383,16 @@ public class GameHUDController : MonoBehaviour
 
     private void OnDestroy()
     {
-        // Чистим статический кэш спрайтов — иначе после перезагрузки сцены
-        // он держит ссылки на уничтоженные текстуры.
         foreach (var kv in WhiteSpriteCache)
         {
             if (kv.Value != null && kv.Value != kv.Key)
+            {
+                Texture2D generatedTex = kv.Value.texture;
+                Texture2D originalTex = kv.Key != null ? kv.Key.texture : null;
                 Destroy(kv.Value);
+                if (generatedTex != null && generatedTex != originalTex)
+                    Destroy(generatedTex);
+            }
         }
         WhiteSpriteCache.Clear();
         FieldCache.Clear();
@@ -562,8 +584,9 @@ public class GameHUDController : MonoBehaviour
         {
             if (c == null || !c.gameObject.activeInHierarchy) continue;
             string tn = c.GetType().Name;
-            if (tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" ||
-                tn == "ShotGunScriptNEW" || tn == "GrenadeScript")
+            if (tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "WeaponScript2" ||
+                tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript" ||
+                tn == "FlameScript" || tn == "FlamerScript")
                 return c.gameObject;
             if ((tn == "MeleeScript" || tn == "MeleeScriptFire") && meleeCandidate == null)
                 meleeCandidate = c.gameObject;
@@ -573,30 +596,28 @@ public class GameHUDController : MonoBehaviour
 
     private static bool IsWeaponType(string tn)
     {
-        return tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "SniperScript" ||
-               tn == "ShotGunScriptNEW" || tn == "GrenadeScript" ||
+        return tn == "WeaponScriptNEW" || tn == "WeaponScriptNEW1" || tn == "WeaponScript2" ||
+               tn == "SniperScript" || tn == "ShotGunScriptNEW" || tn == "GrenadeScript" ||
                tn == "MeleeScript" || tn == "MeleeScriptFire" ||
                tn == "FlameScript" || tn == "FlamerScript";
     }
 
     private Component GetWeaponBehaviour(GameObject go)
-{
-    if (go == null) return null;
-
-    // Явно указываем тип, чтобы компилятор не ругался на CS0411
-    foreach (var m in go.GetComponents<Component>())
     {
-        if (m != null && IsWeaponType(m.GetType().Name)) return m;
-    }
+        if (go == null) return null;
 
-    // Для поиска в дочерних объектах используем GetComponentsInChildren<bool>
-    foreach (var m in go.GetComponentsInChildren<Component>(true))
-    {
-        if (m != null && IsWeaponType(m.GetType().Name)) return m;
-    }
+        foreach (Component m in go.GetComponents<Component>())
+        {
+            if (m != null && IsWeaponType(m.GetType().Name)) return m;
+        }
 
-    return null;
-}
+        foreach (Component m in go.GetComponentsInChildren<Component>(true))
+        {
+            if (m != null && IsWeaponType(m.GetType().Name)) return m;
+        }
+
+        return null;
+    }
 
     private bool IsNoLimits(int slot, string typeName)
     {
@@ -754,7 +775,7 @@ public class GameHUDController : MonoBehaviour
         {
             TriggerGameOver(false);
         }
-        else if (currentScore >= pointsToNextRank && !winSequenceStarted)
+        else if (pointsToNextRank > 0 && currentScore >= pointsToNextRank && !winSequenceStarted)
         {
             winSequenceStarted = true;
             StartCoroutine(WinDelayCoroutine());
@@ -773,14 +794,20 @@ public class GameHUDController : MonoBehaviour
     {
         if (isGameOver) return;
         isGameOver = true;
+        isPaused = false;
+        FlushDirtyPrefs();
+
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
+
         if (endStagePanel != null)
         {
             endStagePanel.SetActive(true);
-            StartCoroutine(AnimateSpring(endStagePanel.transform));
+            if (endSpringCoroutine != null) StopCoroutine(endSpringCoroutine);
+            endSpringCoroutine = StartCoroutine(AnimateSpring(endStagePanel.transform));
         }
 
         CleanupStamps();
@@ -804,14 +831,7 @@ public class GameHUDController : MonoBehaviour
 
         string starKey = StarKey(chapter, stage);
         int prevStars = PlayerPrefs.GetInt(starKey, 0);
-
-        if (endTitleText != null)
-        {
-            endTitleText.text = isWin ? "STAGE CLEAR" : "MISSION FAILED";
-            endTitleText.color = isWin ? starGold : hpRed;
-        }
-
-                bool isFinalStage = (chapter == 11 && stage == 5);
+        bool isFinalStage = (chapter == 11 && stage == 5);
 
         if (endTitleText != null)
         {
@@ -828,7 +848,7 @@ public class GameHUDController : MonoBehaviour
             for (int i = 0; i < starImages.Length; i++)
             {
                 if (starImages[i] == null) continue;
-                bool earned = isWin && (i != earnedStars && earnedStars != 0 && (i == 0 || (i == 1 && earnedStars == 3) || (i == 2 && earnedStars == 3)));
+                bool earned = isWin && i < earnedStars;
                 starImages[i].gameObject.SetActive(earned);
                 if (earned) starImages[i].color = starGold;
             }
@@ -896,9 +916,10 @@ public class GameHUDController : MonoBehaviour
 
     private void UnlockNextLevel()
     {
+        int maxStageForLevel = (chapter == 11) ? 5 : 6;
         int nextStage = stage + 1;
         int nextChapter = chapter;
-        if (nextStage > 6)
+        if (nextStage > maxStageForLevel)
         {
             nextStage = 1;
             nextChapter = Mathf.Min(chapter + 1, 11);
@@ -910,7 +931,7 @@ public class GameHUDController : MonoBehaviour
         if (nextChapter > curMaxLvl)
         {
             PlayerPrefs.SetInt("MaxUnlockedLevel", nextChapter);
-            PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", nextChapter);
+            try { PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", nextChapter); } catch { }
         }
 
         string stgKey = $"Level_{nextChapter}_UnlockedStage";
@@ -920,7 +941,7 @@ public class GameHUDController : MonoBehaviour
         if (nextStage > curMaxStg)
         {
             PlayerPrefs.SetInt(stgKey, nextStage);
-            PreviewLabs.PlayerPrefs.SetInt(stgKey, nextStage);
+            try { PreviewLabs.PlayerPrefs.SetInt(stgKey, nextStage); } catch { }
         }
 
         PlayerPrefs.Save();
@@ -948,16 +969,23 @@ public class GameHUDController : MonoBehaviour
             try { PreviewLabs.PlayerPrefs.SetInt(starKey, earnedStars); } catch { }
         }
 
-        if (stage < 6)
+        int maxStageForLevel = (chapter == 11) ? 5 : 6;
+        if (stage < maxStageForLevel)
         {
-            string nextStageKey = $"Level{chapter}_UnlockedStage";
+            string nextStageKey = $"Level_{chapter}_UnlockedStage";
             if (stage + 1 > PlayerPrefs.GetInt(nextStageKey, 1))
+            {
                 PlayerPrefs.SetInt(nextStageKey, stage + 1);
+                try { PreviewLabs.PlayerPrefs.SetInt(nextStageKey, stage + 1); } catch { }
+            }
         }
         else if (chapter < 11)
         {
             if (chapter + 1 > PlayerPrefs.GetInt("MaxUnlockedLevel", 1))
+            {
                 PlayerPrefs.SetInt("MaxUnlockedLevel", chapter + 1);
+                try { PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", chapter + 1); } catch { }
+            }
         }
 
         PlayerPrefs.Save();
@@ -978,7 +1006,7 @@ public class GameHUDController : MonoBehaviour
     // Pause / Scene
     // ------------------------------------------------------------------
 
-        private void TogglePause()
+    private void TogglePause()
     {
         if (isGameOver) return;
 
@@ -987,24 +1015,33 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
         ApplyAudioVolumes();
 
+        if (!isPaused)
+            FlushDirtyPrefs();
 
         if (pauseMenuPanel != null)
         {
+            if (pauseSpringCoroutine != null)
+            {
+                StopCoroutine(pauseSpringCoroutine);
+                pauseSpringCoroutine = null;
+            }
+
             if (isPaused)
             {
                 pauseMenuPanel.SetActive(true);
-                StartCoroutine(AnimateSpring(pauseMenuPanel.transform));
+                pauseSpringCoroutine = StartCoroutine(AnimateSpring(pauseMenuPanel.transform));
             }
             else
             {
+                pauseMenuPanel.transform.localScale = Vector3.one;
                 pauseMenuPanel.SetActive(false);
             }
         }
     }
 
-
     private void PrepareForSceneLoad()
     {
+        FlushDirtyPrefs();
         Time.timeScale = 1f;
         AudioListener.pause = false;
     }
@@ -1027,14 +1064,13 @@ public class GameHUDController : MonoBehaviour
         SceneManager.LoadScene(GetNextSceneName(chapter, stage));
     }
 
-        private string GetNextSceneName(int chap, int stg)
+    private string GetNextSceneName(int chap, int stg)
     {
         if (chap == 11 && stg >= 5) return MainMenuScene;
         if (stg < 6) return $"s{chap}{stg + 1}";
         if (chap < 11) return $"s{chap + 1}1";
         return MainMenuScene;
     }
-
 
     private void ParseSceneName(string sceneName)
     {
@@ -1044,19 +1080,18 @@ public class GameHUDController : MonoBehaviour
             stage = 0;
             return;
         }
-        if (string.IsNullOrEmpty(sceneName)) return;
-        if (!sceneName.StartsWith("s")) return;
+        if (string.IsNullOrEmpty(sceneName) || !sceneName.StartsWith("s")) return;
 
         string numbers = sceneName.Substring(1);
-        if (numbers.Length == 2)
+        if (numbers.Length == 2 && int.TryParse(numbers[0].ToString(), out int c2) && int.TryParse(numbers[1].ToString(), out int s2))
         {
-            chapter = int.Parse(numbers[0].ToString());
-            stage = int.Parse(numbers[1].ToString());
+            chapter = c2;
+            stage = s2;
         }
-        else if (numbers.Length == 3)
+        else if (numbers.Length == 3 && int.TryParse(numbers.Substring(0, 2), out int c3) && int.TryParse(numbers[2].ToString(), out int s3))
         {
-            chapter = int.Parse(numbers.Substring(0, 2));
-            stage = int.Parse(numbers[2].ToString());
+            chapter = c3;
+            stage = s3;
         }
     }
 
@@ -1064,26 +1099,20 @@ public class GameHUDController : MonoBehaviour
     // Audio
     // ------------------------------------------------------------------
 
-            private void OnPauseSoundChanged(float val)
+    private void OnPauseSoundChanged(float val)
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
         int isOn = val > 0.01f ? 1 : 0;
         PlayerPrefs.SetInt("soundON", isOn);
-        try
-        {
-            PreviewLabs.PlayerPrefs.SetInt("soundOn", isOn);
-            PreviewLabs.PlayerPrefs.Flush();
-        }
-        catch { }
+        try { PreviewLabs.PlayerPrefs.SetInt("soundOn", isOn); } catch { }
+        prefsDirty = true;
 
-        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        SaveTool[] allSaveTools = FindAll<SaveTool>(true);
         for (int i = 0; i < allSaveTools.Length; i++)
         {
-            SaveTool st = allSaveTools[i] as SaveTool;
-            if (st != null) st.soundOn = isOn;
+            if (allSaveTools[i] != null) allSaveTools[i].soundOn = isOn;
         }
 
-        PlayerPrefs.Save();
         UpdateSoundLabel(val);
         UpdatePauseSoundIcon(val);
         ApplyAudioVolumes();
@@ -1094,32 +1123,33 @@ public class GameHUDController : MonoBehaviour
         PlayerPrefs.SetFloat("MusicVolume", val);
         int isOn = val > 0.01f ? 1 : 0;
         PlayerPrefs.SetInt("musicON", isOn);
-        try
-        {
-            PreviewLabs.PlayerPrefs.SetInt("musicOn", isOn);
-            PreviewLabs.PlayerPrefs.Flush();
-        }
-        catch { }
+        try { PreviewLabs.PlayerPrefs.SetInt("musicOn", isOn); } catch { }
+        prefsDirty = true;
 
-        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        SaveTool[] allSaveTools = FindAll<SaveTool>(true);
         for (int i = 0; i < allSaveTools.Length; i++)
         {
-            SaveTool st = allSaveTools[i] as SaveTool;
-            if (st != null) st.musicOn = isOn;
+            if (allSaveTools[i] != null) allSaveTools[i].musicOn = isOn;
         }
 
-        PlayerPrefs.Save();
         UpdateMusicLabel(val);
         UpdatePauseMusicIcon(val);
         ApplyAudioVolumes();
     }
 
-
     private void OnPauseSensChanged(float val)
     {
         PortSettings.MouseSensitivity = val;
-        PlayerPrefs.Save();
+        prefsDirty = true;
         UpdateSensLabel(val);
+    }
+
+    private void FlushDirtyPrefs()
+    {
+        if (!prefsDirty) return;
+        prefsDirty = false;
+        PlayerPrefs.Save();
+        try { PreviewLabs.PlayerPrefs.Flush(); } catch { }
     }
 
     private void UpdateSoundLabel(float val)
@@ -1151,7 +1181,7 @@ public class GameHUDController : MonoBehaviour
         pauseMusicIconImage.sprite = whitePauseMusicSprites[idx] ?? pauseMusicLevelSprites[idx];
     }
 
-        private bool IsMusicSource(AudioSource src)
+    private bool IsMusicSource(AudioSource src)
     {
         if (src == null) return false;
         if (src == sceneMusicSource) return true;
@@ -1199,7 +1229,6 @@ public class GameHUDController : MonoBehaviour
         AudioClip bgmClip = Resources.Load<AudioClip>("StageMusic");
         if (bgmClip == null)
         {
-            // Ищем любой длинный фоновый трек в ресурсах/памяти, если StageMusic не найден по имени
             foreach (AudioClip clip in Resources.FindObjectsOfTypeAll<AudioClip>())
             {
                 if (clip != null && clip.length > 15f)
@@ -1225,22 +1254,19 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-            private void ApplyAudioVolumes()
+    private void ApplyAudioVolumes()
     {
         EnsureSceneMusic();
 
         float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
-        lastAppliedSoundVol = soundVol;
-        lastAppliedMusicVol = musicVol;
-
         AudioListener.volume = 1f;
 
-        UnityEngine.Object[] liveSources = FindObjectsOfType(typeof(AudioSource), true);
+        AudioSource[] liveSources = FindAll<AudioSource>(true);
         for (int i = 0; i < liveSources.Length; i++)
         {
-            AudioSource src = liveSources[i] as AudioSource;
+            AudioSource src = liveSources[i];
             if (src == null) continue;
 
             if (IsMusicSource(src))
@@ -1270,10 +1296,10 @@ public class GameHUDController : MonoBehaviour
         float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
-        UnityEngine.Object[] liveSources = FindObjectsOfType(typeof(AudioSource), false);
+        AudioSource[] liveSources = FindAll<AudioSource>(false);
         for (int i = 0; i < liveSources.Length; i++)
         {
-            AudioSource src = liveSources[i] as AudioSource;
+            AudioSource src = liveSources[i];
             if (src == null) continue;
 
             if (IsMusicSource(src))
@@ -1290,10 +1316,6 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-
-
-
-
     // ------------------------------------------------------------------
     // Animation / Sprites
     // ------------------------------------------------------------------
@@ -1304,7 +1326,7 @@ public class GameHUDController : MonoBehaviour
         target.localScale = Vector3.zero;
         float elapsed = 0f;
 
-        while (elapsed < SpringDuration)
+        while (elapsed < SpringDuration && target != null)
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / SpringDuration);
@@ -1314,7 +1336,8 @@ public class GameHUDController : MonoBehaviour
             target.localScale = new Vector3(scale, scale, 1f);
             yield return null;
         }
-        target.localScale = Vector3.one;
+        if (target != null)
+            target.localScale = Vector3.one;
     }
 
     private static Sprite MakeSpriteWhite(Sprite original)
@@ -1372,7 +1395,6 @@ public class GameHUDController : MonoBehaviour
 
     private void BoostMobileTouchTargets()
     {
-        // Хитбокс вешаем только на кнопки — слайдеры от него ломаются.
         Selectable[] controls =
         {
             pauseHudButton, resumeButton, restartButton, pauseMainMenuButton,
@@ -1446,6 +1468,15 @@ public class GameHUDController : MonoBehaviour
             FindObjectsSortMode.None);
 #else
         return UnityEngine.Object.FindObjectsOfType<T>(includeInactive);
+#endif
+    }
+
+    private static T FindFirst<T>() where T : UnityEngine.Object
+    {
+#if UNITY_2023_1_OR_NEWER
+        return UnityEngine.Object.FindFirstObjectByType<T>();
+#else
+        return UnityEngine.Object.FindObjectOfType<T>();
 #endif
     }
 }

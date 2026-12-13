@@ -35,6 +35,7 @@ public class LevelSelectUI : MonoBehaviour
     private void Start()
     {
         // --- Настройка панелей ---
+        if (stagesPanel != null) stagesPanel.SetActive(false);
         if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
         if (shopPanel != null) shopPanel.SetActive(false);
         if (optionsPanel != null) optionsPanel.SetActive(false);
@@ -81,58 +82,59 @@ public class LevelSelectUI : MonoBehaviour
         if (tutorialButton != null)
             tutorialButton.onClick.AddListener(() => SceneManager.LoadScene("instruction"));
 
-        for (int i = 0; i < levelButtons.Length; i++)
+        if (levelButtons != null)
         {
-            int levelNum = i + 1;
-            TMP_Text label = levelButtons[i].GetComponentInChildren<TMP_Text>();
-            if (label != null) label.text = "Level " + levelNum;
+            for (int i = 0; i < levelButtons.Length; i++)
+            {
+                if (levelButtons[i] == null) continue;
 
-            levelButtons[i].onClick.AddListener(() => OpenLevel(levelNum));
+                int levelNum = i + 1;
+                TMP_Text label = levelButtons[i].GetComponentInChildren<TMP_Text>();
+                if (label != null) label.text = "Level " + levelNum;
+
+                levelButtons[i].onClick.AddListener(() => OpenLevel(levelNum));
+            }
         }
 
-        for (int i = 0; i < stageButtons.Length; i++)
+        if (stageButtons != null)
         {
-            int stageNum = i + 1;
-            TMP_Text label = stageButtons[i].GetComponentInChildren<TMP_Text>();
-            if (label != null) label.text = "Stage " + stageNum;
+            for (int i = 0; i < stageButtons.Length; i++)
+            {
+                if (stageButtons[i] == null) continue;
 
-            stageButtons[i].onClick.AddListener(() => LoadStage(stageNum));
-                        if (stageButtons[i].GetComponent<UIButtonJuicyAnimator>() == null)
-                stageButtons[i].gameObject.AddComponent<UIButtonJuicyAnimator>();
+                int stageNum = i + 1;
+                TMP_Text label = stageButtons[i].GetComponentInChildren<TMP_Text>();
+                if (label != null) label.text = "Stage " + stageNum;
 
+                stageButtons[i].onClick.AddListener(() => LoadStage(stageNum));
+                if (stageButtons[i].GetComponent<UIButtonJuicyAnimator>() == null)
+                    stageButtons[i].gameObject.AddComponent<UIButtonJuicyAnimator>();
+            }
         }
-
 
         if (stagesBackButton != null)
         {
             stagesBackButton.onClick.AddListener(() =>
             {
-                stagesPanel.SetActive(false);
-                levelSelectPanel.SetActive(true);
+                if (stagesPanel != null) stagesPanel.SetActive(false);
+                if (levelSelectPanel != null) levelSelectPanel.SetActive(true);
             });
         }
 
         RefreshLevelLocks();
     }
 
-        private int GetStageStars(int lvl, int stg)
+    private int GetStageStars(int lvl, int stg)
     {
         int s1 = PlayerPrefs.GetInt($"Level_{lvl - 1}Stage{stg - 1}Stars", 0);
         int s2 = PlayerPrefs.GetInt($"Level_{lvl}_Stage_{stg}_Stars", 0);
         return Mathf.Clamp(Mathf.Max(s1, s2), 0, 3);
     }
 
-    private int GetTotalEarnedStars()
+    public void RefreshLevelLocks()
     {
-        int total = 0;
-        for (int l = 1; l <= 11; l++)
-            for (int s = 1; s <= 6; s++)
-                total += GetStageStars(l, s);
-        return total;
-    }
+        if (levelButtons == null) return;
 
-            public void RefreshLevelLocks()
-    {
         bool hasKey = PreviewLabs.PlayerPrefs.GetInt("openall", 0) == 1 || PlayerPrefs.GetInt("AllUnlocked", 0) == 1;
         int maxUnlockedLevel = Mathf.Max(
             PlayerPrefs.GetInt("MaxUnlockedLevel", 1),
@@ -141,6 +143,8 @@ public class LevelSelectUI : MonoBehaviour
 
         for (int i = 0; i < levelButtons.Length; i++)
         {
+            if (levelButtons[i] == null) continue;
+
             int levelNum = i + 1;
             bool isLocked = !hasKey && (levelNum > maxUnlockedLevel);
 
@@ -152,25 +156,27 @@ public class LevelSelectUI : MonoBehaviour
         }
     }
 
-
     private void OpenLevel(int levelNum)
     {
         selectedLevel = levelNum;
         if (levelTitleText != null)
             levelTitleText.text = "LEVEL " + levelNum;
 
-        levelSelectPanel.SetActive(false);
-        stagesPanel.SetActive(true);
+        if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
+        if (stagesPanel != null) stagesPanel.SetActive(true);
 
-                bool hasKey = PreviewLabs.PlayerPrefs.GetInt("openall", 0) == 1 || PlayerPrefs.GetInt("AllUnlocked", 0) == 1;
+        if (stageButtons == null) return;
+
+        bool hasKey = PreviewLabs.PlayerPrefs.GetInt("openall", 0) == 1 || PlayerPrefs.GetInt("AllUnlocked", 0) == 1;
         int unlockedStage = Mathf.Max(
             PlayerPrefs.GetInt($"Level_{levelNum}_UnlockedStage", 1),
             PreviewLabs.PlayerPrefs.GetInt($"Level_{levelNum}_UnlockedStage", 1)
         );
 
-
-                for (int i = 0; i < stageButtons.Length; i++)
+        for (int i = 0; i < stageButtons.Length; i++)
         {
+            if (stageButtons[i] == null) continue;
+
             int stageNum = i + 1;
 
             // На 11-м уровне этапа s116 не существует — прячем 6-ю кнопку
@@ -196,10 +202,9 @@ public class LevelSelectUI : MonoBehaviour
 
             SetButtonLocked(stageButtons[i], isLocked);
         }
-
     }
 
-        private void LoadStage(int stageNum)
+    private void LoadStage(int stageNum)
     {
         PlayerPrefs.SetInt("CurrentLevel", selectedLevel);
         PlayerPrefs.SetInt("CurrentStage", stageNum);
@@ -208,9 +213,10 @@ public class LevelSelectUI : MonoBehaviour
         SceneManager.LoadScene("s" + selectedLevel + stageNum);
     }
 
-
-     private void SetButtonLocked(Button btn, bool isLocked)
+    private void SetButtonLocked(Button btn, bool isLocked)
     {
+        if (btn == null) return;
+
         btn.interactable = !isLocked;
 
         CanvasGroup cg = btn.GetComponent<CanvasGroup>();
@@ -222,25 +228,39 @@ public class LevelSelectUI : MonoBehaviour
             lockIcon.gameObject.SetActive(isLocked);
     }
 
-
     public static void CompleteCurrentStage()
     {
         int lvl = PlayerPrefs.GetInt("CurrentLevel", 1);
         int stg = PlayerPrefs.GetInt("CurrentStage", 1);
+        int maxStageForLevel = (lvl == 11) ? 5 : 6;
 
-        if (stg < 6)
+        if (stg < maxStageForLevel)
         {
-            int savedStage = PlayerPrefs.GetInt($"Level_{lvl}_UnlockedStage", 1);
+            int savedStage = Mathf.Max(
+                PlayerPrefs.GetInt($"Level_{lvl}_UnlockedStage", 1),
+                PreviewLabs.PlayerPrefs.GetInt($"Level_{lvl}_UnlockedStage", 1)
+            );
             if (stg + 1 > savedStage)
+            {
                 PlayerPrefs.SetInt($"Level_{lvl}_UnlockedStage", stg + 1);
+                PreviewLabs.PlayerPrefs.SetInt($"Level_{lvl}_UnlockedStage", stg + 1);
+            }
         }
         else if (lvl < 11)
         {
-            int maxLvl = PlayerPrefs.GetInt("MaxUnlockedLevel", 1);
+            int maxLvl = Mathf.Max(
+                PlayerPrefs.GetInt("MaxUnlockedLevel", 1),
+                PreviewLabs.PlayerPrefs.GetInt("MaxUnlockedLevel", 1)
+            );
             if (lvl + 1 > maxLvl)
+            {
                 PlayerPrefs.SetInt("MaxUnlockedLevel", lvl + 1);
+                PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", lvl + 1);
+            }
         }
+
         PlayerPrefs.Save();
+        PreviewLabs.PlayerPrefs.Flush();
     }
 
     // ==========================================================
@@ -249,11 +269,16 @@ public class LevelSelectUI : MonoBehaviour
     public void UnlockAllProgress()
     {
         PlayerPrefs.SetInt("MaxUnlockedLevel", 11);
+        PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", 11);
+
         for (int i = 1; i <= 11; i++)
         {
             PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 6);
+            PreviewLabs.PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 6);
         }
+
         PlayerPrefs.Save();
+        PreviewLabs.PlayerPrefs.Flush();
         RefreshLevelLocks();
     }
 }

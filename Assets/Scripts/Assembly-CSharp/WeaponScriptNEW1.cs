@@ -8,17 +8,24 @@ public class WeaponScriptNEW1 : MonoBehaviour
 {
     public int weaponNo;
     public fireMode currentMode = fireMode.semi;
-    public fireMode firstMode   = fireMode.semi;
-    public fireMode secondMode  = fireMode.launcher;
+    public fireMode firstMode = fireMode.semi;
+    public fireMode secondMode = fireMode.launcher;
     public Ammo ammoMode = Ammo.Magazines;
     public bool canReloadLauncher;
 
-    public AudioClip soundDraw; public AudioClip soundFire; public AudioClip soundReload;
-    public AudioClip soundEmpty; public AudioClip switchModeSound;
+    public AudioClip soundDraw;
+    public AudioClip soundFire;
+    public AudioClip soundReload;
+    public AudioClip soundEmpty;
+    public AudioClip switchModeSound;
 
     public GameObject weaponAnim;
-    public GameObject Concrete; public GameObject Wood; public GameObject Metal;
-    public GameObject Dirt; public GameObject Blood; public GameObject untagged;
+    public GameObject Concrete;
+    public GameObject Wood;
+    public GameObject Metal;
+    public GameObject Dirt;
+    public GameObject Blood;
+    public GameObject untagged;
 
     public LayerMask layerMask;
     public Renderer muzzleFlash;
@@ -27,11 +34,10 @@ public class WeaponScriptNEW1 : MonoBehaviour
     public int damage = 50;
     public int bulletsPerMag = 50;
     public int magazines = 5;
-    public bool enableAutoReload = false; // Включишь true для мультиплеера
-
+    public bool enableAutoReload = false;
 
     private float fireRate = 0.1f;
-    public float fireRateFirstMode  = 0.1f;
+    public float fireRateFirstMode = 0.1f;
     public float fireRateSecondMode = 0.1f;
     public float reloadTime = 3f;
     public float reloadAnimSpeed = 1.2f;
@@ -40,8 +46,8 @@ public class WeaponScriptNEW1 : MonoBehaviour
     public float force = 200f;
 
     private float baseInaccuracy;
-    public float baseInaccuracyAIM  = 0.005f;
-    public float baseInaccuracyHIP  = 1.5f;
+    public float baseInaccuracyAIM = 0.005f;
+    public float baseInaccuracyHIP = 1.5f;
     public float inaccuracyIncreaseOverTime = 0.2f;
     public float inaccuracyDecreaseOverTime = 0.5f;
 
@@ -114,50 +120,48 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private Rigidbody playerBody;
     private Renderer rocketRenderer;
     private int fallbackAmmo;
+    private bool reloadAxisMissing;
+    private bool switchAxisMissing;
 
-    // ---------------- Burst heat for live spread ----------------
-    private float burstHeat    = 0f;
+    // Burst heat
+    private float burstHeat = 0f;
     private float lastFireTime = -10f;
 
-    // ---------------- Recoil (передаётся в MouseLook) ----------------
+    // Recoil (передаётся в MouseLook)
     [Header("Recoil (balanced PC/Mobile)")]
-    public float recoilPitchPerShot   = 0.9f;   // вертикальный импульс за выстрел, °
-    public float recoilYawPerShot     = 0.35f;  // горизонтальный разброс, °
-    public float recoilPitchAccumMax  = 0.55f;  // доп. накопление при зажиме
-    public float recoilSensitivity    = 1.0f;   // 1.0 на ПК, 0.85 автоматически на мобиле
-    public float recoilAdsMultiplier  = 0.6f;   // ослабление отдачи в прицеле
+    public float recoilPitchPerShot = 0.9f;
+    public float recoilYawPerShot = 0.35f;
+    public float recoilPitchAccumMax = 0.55f;
+    public float recoilSensitivity = 1.0f;
+    public float recoilAdsMultiplier = 0.6f;
 
-    private float recoilAccumPitch   = 0f;
-    private float lastShotForRecoil  = -10f;
+    private float recoilAccumPitch = 0f;
+    private float lastShotForRecoil = -10f;
 
     // Визуальный подброс ствола (kickGO)
-    private Vector3 kickRotationOffset   = Vector3.zero;
+    private Vector3 kickRotationOffset = Vector3.zero;
     private Vector3 kickRotationVelocity = Vector3.zero;
     private Quaternion kickStartLocalRotation = Quaternion.identity;
 
     private MouseLook mouseLook;
-
     private Animator cachedAnimator;
-
-    // Кэш материала трассера
-    private static Material cachedTracerMaterial;
-    private static Material GetTracerMaterial()
-    {
-        if (cachedTracerMaterial == null)
-        {
-            Shader s = Shader.Find("Sprites/Default");
-            cachedTracerMaterial = new Material(s);
-        }
-        return cachedTracerMaterial;
-    }
 
     private int AmmoInMag
     {
         get { return item != null ? item.a2 : fallbackAmmo; }
         set { fallbackAmmo = value; if (item != null) item.a2 = value; }
     }
-    private bool SoundEnabled { get { return !Mathf.Approximately(Mathf.Max(0f, PlayerPrefs.GetFloat("SoundVolume", 1f) - 0.01f), 0f); } }
-    public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w1") == 1; } }
+
+    private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
+    private bool SoundEnabled => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
+    public bool NoLimits
+    {
+        get
+        {
+            try { return PreviewLabs.PlayerPrefs.GetInt("w1", 0) == 1; }
+            catch { return false; }
+        }
+    }
 
     private Camera GetMainCamera()
     {
@@ -177,6 +181,14 @@ public class WeaponScriptNEW1 : MonoBehaviour
             return mainCam;
         }
         return null;
+    }
+
+    private Camera GetWeaponCamera()
+    {
+        if (weaponCam != null && weaponCam.gameObject.activeInHierarchy) return weaponCam;
+        GameObject wObj = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
+        if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
+        return weaponCam;
     }
 
     private MouseLook GetActiveMouseLook()
@@ -229,14 +241,29 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private void CrossFadeAnim(string clipName) { Animation a = GetAnim(); if (a == null || string.IsNullOrEmpty(clipName) || a[clipName] == null) return; a.CrossFade(clipName); }
     private void SetAnimSpeed(string clipName, float speed) { Animation a = GetAnim(); if (a == null || string.IsNullOrEmpty(clipName) || a[clipName] == null) return; a[clipName].speed = speed; }
     private AudioSource GetAudio() { if (audioSrc == null) { audioSrc = GetComponent<AudioSource>(); if (audioSrc == null) audioSrc = gameObject.AddComponent<AudioSource>(); audioSrc.playOnAwake = false; } return audioSrc; }
-    private void PlaySourceClip(AudioClip clip) { if (clip == null) return; AudioSource a = GetAudio(); if (a == null) return; a.clip = clip; a.Play(); }
-    private void PlayOneShotSafe(AudioClip clip) { if (clip == null) return; AudioSource a = GetAudio(); if (a != null) a.PlayOneShot(clip); }
+
+    private void PlaySourceClip(AudioClip clip)
+    {
+        if (clip == null || !SoundEnabled) return;
+        AudioSource a = GetAudio();
+        if (a == null) return;
+        a.volume = SoundVolume;
+        a.clip = clip;
+        a.Play();
+    }
+
+    private void PlayOneShotSafe(AudioClip clip)
+    {
+        if (clip == null || !SoundEnabled) return;
+        AudioSource a = GetAudio();
+        if (a != null) a.PlayOneShot(clip, SoundVolume);
+    }
+
     private Renderer GetRocketRenderer() { if (rocket == null) rocket = GameObject.Find("RPGrocket2"); if (rocket != null && rocketRenderer == null) rocketRenderer = rocket.GetComponent<Renderer>(); return rocketRenderer; }
-    private bool LegacyUiAlive { get { bool m = mbt != null && mbt.gameObject != null && mbt.gameObject.activeInHierarchy; bool t = txt != null && txt.gameObject != null && txt.gameObject.activeInHierarchy; return m || t; } }
 
     public virtual void Awake()
     {
-        startLocalRotation = base.transform.localRotation;
+        startLocalRotation = transform.localRotation;
         if (kickGO != null) kickStartLocalRotation = kickGO.localRotation;
 
         GameObject go = GameObject.Find("SaveTool"); if (go != null) stScript = go.GetComponent<SaveTool>();
@@ -248,7 +275,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
         fallbackAmmo = bulletsPerMag;
         if (item != null) fallbackAmmo = item.a2;
 
-        // Мобилка: чуть ослабляем отдачу, чтобы пальцем можно было её гасить
         recoilSensitivity = Application.isMobilePlatform ? 0.85f : 1.0f;
 
         cachedAnimator = GetComponent<Animator>();
@@ -257,9 +283,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
     public virtual void Start()
     {
-        weaponCamera = GameObject.Find("Weapon Camera");
-        mainCamera   = GameObject.Find("Main Camera");
-        player       = GameObject.Find("Player");
+        weaponCamera = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
+        mainCamera = GameObject.Find("Main Camera") ?? GameObject.Find("MainCamera");
+        player = GameObject.Find("Player");
         if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
         if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
         if (player != null) playerBody = player.GetComponent<Rigidbody>();
@@ -267,10 +293,10 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (muzzleFlash != null) muzzleFlash.enabled = false;
         if (muzzleLight != null) muzzleLight.enabled = false;
 
-        bulletsLeft = bulletsPerMag;
+        bulletsLeft = AmmoInMag;
         currentMode = firstMode;
-        fireRate    = fireRateFirstMode;
-        aiming      = false;
+        fireRate = fireRateFirstMode;
+        aiming = false;
 
         if (firstMode == fireMode.launcher) GetRocketRenderer();
         if (ammoMode == Ammo.Bullets) magazines *= bulletsPerMag;
@@ -279,22 +305,28 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
     public virtual void Update()
     {
+        bulletsLeft = AmmoInMag;
+
         if (txt != null && txt.gameObject != null && txt.gameObject.activeInHierarchy)
         {
-            if (firstMode == fireMode.launcher) txt.Text = NoLimits ? "inf" : string.Empty + projectiles;
-            else                                txt.Text = NoLimits ? "inf" : string.Empty + AmmoInMag;
+            if (firstMode == fireMode.launcher) txt.Text = NoLimits ? "inf" : projectiles.ToString();
+            else txt.Text = NoLimits ? "inf" : AmmoInMag.ToString();
         }
 
-        bool allowMouse  = MobileInputBridge.AllowMouseShoot;
+        if (Time.timeScale <= 0f) return;
+
+        bool allowMouse = MobileInputBridge.AllowMouseShoot;
         bool firePressed = (allowMouse && Input.GetMouseButtonDown(0)) || MobileInputBridge.FireDown;
-        bool fireHeld    = (allowMouse && Input.GetMouseButton(0)) || MobileInputBridge.FireHeld;
+        bool fireHeld = (allowMouse && Input.GetMouseButton(0)) || MobileInputBridge.FireHeld;
+
         if (selected)
         {
             if (firePressed)
             {
-                if (currentMode == fireMode.semi)     fireSemi();
-                if (currentMode == fireMode.launcher) fireLauncher();
-                if (currentMode == fireMode.burst)    StartCoroutine(fireBurst());
+                if (currentMode == fireMode.semi) fireSemi();
+                else if (currentMode == fireMode.launcher) fireLauncher();
+                else if (currentMode == fireMode.burst) StartCoroutine(fireBurst());
+
                 if (AmmoInMag > 0 || NoLimits) isFiring = true;
             }
             if (fireHeld && currentMode == fireMode.auto)
@@ -302,67 +334,76 @@ public class WeaponScriptNEW1 : MonoBehaviour
                 fireSemi();
                 if (AmmoInMag > 0 || NoLimits) isFiring = true;
             }
+
+            if (IsReloadPressed() && !reloading && !draw && !NoLimits && magazines > 0 && AmmoInMag < bulletsPerMag)
+            {
+                StartCoroutine(Reload());
+            }
+
+            if (IsSwitchModePressed() && secondMode != fireMode.none && canSwicthMode && !reloading && !draw)
+            {
+                if (currentMode != firstMode) StartCoroutine(FirstFireMode());
+                else StartCoroutine(SecondFireMode());
+            }
         }
 
-        // Остывание burst-нагрева
         if (!fireHeld && burstHeat > 0f)
             burstHeat = Mathf.MoveTowards(burstHeat, 0f, 1.8f * Time.deltaTime);
 
-        // --- ИСПРАВЛЕННЫЙ БЛОК ПРИЦЕЛИВАНИЯ ---
-       bool rightMouseAim = !MobileInputBridge.IsMobileUIActive && !MobileInputBridge.IsPointerOverUI() && Input.GetMouseButton(1);
-        bool aimActive = (rightMouseAim || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw && Time.timeScale > 0f;
+        bool rightMouseAim = !MobileInputBridge.IsMobileUIActive && !MobileInputBridge.IsPointerOverUI() && Input.GetMouseButton(1);
+        bool aimActive = (rightMouseAim || MobileInputBridge.ZoomToggled) && selected && !reloading && !draw;
+
+        Camera mCam = GetMainCamera();
+        Camera wCam = GetWeaponCamera();
 
         if (aimActive)
         {
             aiming = true;
-            // Оружие не двигается
-
-            // Плавный переход к прицелу (FOV)
-            float t = Mathf.Clamp01(8f * Time.deltaTime); // 8f - это скорость
-            if (mainCam != null)
-                mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, FOV, t);
-            if (weaponCam != null)
-                weaponCam.fieldOfView = Mathf.Lerp(weaponCam.fieldOfView, FOV, t);
+            float t = Mathf.Clamp01(8f * Time.deltaTime);
+            if (mCam != null) mCam.fieldOfView = Mathf.Lerp(mCam.fieldOfView, FOV, t);
+            if (wCam != null) wCam.fieldOfView = Mathf.Lerp(wCam.fieldOfView, FOV, t);
         }
         else
         {
             aiming = false;
-
-            // Плавный возврат обратно
-            float t = Mathf.Clamp01(8f * Time.deltaTime); // Скорость возврата
-            if (mainCam != null)
-                mainCam.fieldOfView = Mathf.Lerp(mainCam.fieldOfView, 60f, t);
-            if (weaponCam != null)
-                weaponCam.fieldOfView = Mathf.Lerp(weaponCam.fieldOfView, 50f, t);
+            float t = Mathf.Clamp01(8f * Time.deltaTime);
+            if (mCam != null) mCam.fieldOfView = Mathf.Lerp(mCam.fieldOfView, 60f, t);
+            if (wCam != null) wCam.fieldOfView = Mathf.Lerp(wCam.fieldOfView, 50f, t);
         }
-        // --------------------------------------
     }
 
+    private bool IsReloadPressed()
+    {
+        if (Input.GetKeyDown(KeyCode.R)) return true;
+        if (reloadAxisMissing) return false;
+        try { return Input.GetButtonDown("Reload"); }
+        catch { reloadAxisMissing = true; return false; }
+    }
 
-    // ============================================================
-    //  ОТДАЧА: импульс передаётся в MouseLook, визуал — на kickGO
-    // ============================================================
+    private bool IsSwitchModePressed()
+    {
+        if (switchAxisMissing) return false;
+        try { return Input.GetButtonDown("switchFireMode"); }
+        catch { switchAxisMissing = true; return false; }
+    }
+
     private void ApplyRecoilKick()
     {
-        // Накопление доп. вертикали при зажиме
         if (Time.time - lastShotForRecoil < 0.25f)
             recoilAccumPitch = Mathf.Min(recoilAccumPitch + 0.12f, recoilPitchAccumMax);
         else
             recoilAccumPitch = 0f;
         lastShotForRecoil = Time.time;
 
-        bool isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        bool isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C) || MobileInputBridge.CrouchHeld || MobileInputBridge.CrouchToggled;
         float stanceMult = isCrouching ? 0.72f : 1f;
-        float adsMult    = (aiming ? recoilAdsMultiplier : 1f) * stanceMult;
-        float pitchKick  = (recoilPitchPerShot + recoilAccumPitch) * recoilSensitivity * adsMult;
-        float yawKick    = UnityEngine.Random.Range(-recoilYawPerShot, recoilYawPerShot)
-                           * recoilSensitivity * adsMult;
+        float adsMult = (aiming ? recoilAdsMultiplier : 1f) * stanceMult;
+        float pitchKick = (recoilPitchPerShot + recoilAccumPitch) * recoilSensitivity * adsMult;
+        float yawKick = UnityEngine.Random.Range(-recoilYawPerShot, recoilYawPerShot) * recoilSensitivity * adsMult;
 
-        // 1) Реальный подброс обзора — через MouseLook, без прямого вмешательства в камеру
         MouseLook ml = GetActiveMouseLook();
         if (ml != null) ml.AddRecoil(pitchKick, yawKick);
 
-        // 2) Визуальный подброс ствола — на kickGO, пружина в LateUpdate
         KickBack();
     }
 
@@ -390,7 +431,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
     {
         if (kickGO == null) return;
 
-        // Плавно гасим накопленный импульс к нулю (короткий, но мягкий возврат)
         kickRotationOffset = Vector3.SmoothDamp(
             kickRotationOffset, Vector3.zero, ref kickRotationVelocity, 0.09f);
 
@@ -401,22 +441,28 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
     public virtual IEnumerator FirstFireMode()
     {
-        canSwicthMode = false; selected = false;
+        canSwicthMode = false;
+        selected = false;
         PlayAnim("SwitchAnim", true);
         PlaySourceClip(switchModeSound);
         yield return new WaitForSeconds(0.6f);
-        currentMode = firstMode; fireRate = fireRateFirstMode;
-        selected = true; canSwicthMode = true;
+        currentMode = firstMode;
+        fireRate = fireRateFirstMode;
+        selected = true;
+        canSwicthMode = true;
     }
 
     public virtual IEnumerator SecondFireMode()
     {
-        canSwicthMode = false; selected = false;
+        canSwicthMode = false;
+        selected = false;
         PlaySourceClip(switchModeSound);
         PlayAnim("SwitchAnim", false);
         yield return new WaitForSeconds(0.6f);
-        currentMode = secondMode; fireRate = fireRateSecondMode;
-        selected = true; canSwicthMode = true;
+        currentMode = secondMode;
+        fireRate = fireRateSecondMode;
+        selected = true;
+        canSwicthMode = true;
     }
 
     public virtual void fireSemi()
@@ -425,57 +471,67 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (!NoLimits && AmmoInMag <= 0)
         {
             if (enableAutoReload && magazines > 0) StartCoroutine(Reload());
-            else                                   StartCoroutine(OutOfAmmo());
+            else StartCoroutine(OutOfAmmo());
             return;
         }
-        if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
-        while (nextFireTime < Time.time)
+
+        float rate = Mathf.Max(0.02f, fireRate);
+        if (!(Time.time - rate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        int guard = 0;
+        while (nextFireTime < Time.time && guard++ < 8)
         {
             if (!NoLimits && AmmoInMag <= 0) break;
             StartCoroutine(fireOneBullet());
-            nextFireTime = Time.time + fireRate;
+            nextFireTime = Time.time + rate;
         }
     }
 
     public virtual void fireLauncher()
     {
-        if (reloading || launcjerReload) return;
+        if (reloading || launcjerReload || draw) return;
         if (!NoLimits && projectiles <= 0)
         {
             if (canReloadLauncher) StartCoroutine(ReloadLauncher());
-            else                   StartCoroutine(OutOfAmmo());
+            else StartCoroutine(OutOfAmmo());
             return;
         }
-        if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
-        while (nextFireTime < Time.time)
+
+        float rate = Mathf.Max(0.02f, fireRate);
+        if (!(Time.time - rate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        int guard = 0;
+        while (nextFireTime < Time.time && guard++ < 8)
         {
             fireProjectile();
-            nextFireTime = Time.time + fireRate;
+            nextFireTime = Time.time + rate;
         }
     }
 
     public virtual IEnumerator fireBurst()
     {
-        int shotCounter = 0;
-        if (!reloading && !bursting && (AmmoInMag > 0 || NoLimits))
-        {
-            if (!(Time.time - fireRate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
-            if (Time.time > nextFireTime)
-            {
-                while (shotCounter < shotsPerBurst)
-                {
-                    bursting = true; shotCounter++;
-                    if (NoLimits || AmmoInMag > 0) StartCoroutine(fireOneBullet());
-                    yield return new WaitForSeconds(burstTime);
-                }
-                nextFireTime = Time.time + fireRate;
-            }
-        }
-        else if (!NoLimits && AmmoInMag <= 0)
+        if (reloading || draw || bursting) yield break;
+
+        if (!NoLimits && AmmoInMag <= 0)
         {
             if (enableAutoReload && magazines > 0) StartCoroutine(Reload());
-            else                                   StartCoroutine(OutOfAmmo());
+            else StartCoroutine(OutOfAmmo());
+            yield break;
         }
+
+        float rate = Mathf.Max(0.02f, fireRate);
+        if (!(Time.time - rate <= nextFireTime)) nextFireTime = Time.time - Time.deltaTime;
+        if (Time.time <= nextFireTime) yield break;
+
+        bursting = true;
+        int shotCounter = 0;
+        while (shotCounter < shotsPerBurst)
+        {
+            shotCounter++;
+            if (!NoLimits && AmmoInMag <= 0) break;
+            StartCoroutine(fireOneBullet());
+            yield return new WaitForSeconds(burstTime);
+        }
+        nextFireTime = Time.time + rate;
+        bursting = false;
     }
 
     public virtual IEnumerator fireOneBullet()
@@ -485,41 +541,34 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (AmmoInMag <= 0 && !NoLimits) StartCoroutine(OutOfAmmo());
             yield break;
         }
-                // Сбалансированный нагрев разброса при зажиме (как в CS2)
-        if (!Mathf.Approximately(Mathf.Max(0f, 0.25f - (Time.time - lastFireTime)), 0f))
+
+        if (Time.time - lastFireTime < 0.25f)
             burstHeat = Mathf.Min(burstHeat + 0.22f, 1.1f);
         else
             burstHeat = 0f;
         lastFireTime = Time.time;
 
-
-
         Camera cam = GetMainCamera();
         if (cam == null) yield break;
 
-        Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value)
-            ? aimHit.point
-            : aimRay.GetPoint(range);
-
-                        float spreadMultiplier = GetSpreadMultiplier();
-        float totalSpread      = (0.008f + burstHeat * 0.022f) * spreadMultiplier;
+        float spreadMultiplier = GetSpreadMultiplier();
+        float totalSpread = (0.008f + burstHeat * 0.022f) * spreadMultiplier;
         Vector3 spread = new Vector3(
             UnityEngine.Random.Range(-1f, 1f) * totalSpread,
             UnityEngine.Random.Range(-1f, 1f) * totalSpread, 0f);
 
-
-        Vector3 baseDir   = cam.transform.forward;
+        Vector3 baseDir = cam.transform.forward;
         Vector3 direction = (baseDir + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
 
-        Vector3 position  = cam.transform.position;
-        Vector3 contact   = Vector3.zero;
+        Vector3 position = cam.transform.position;
+        Vector3 contact = Vector3.zero;
         Quaternion rotation = Quaternion.identity;
         bool enemyHit = false;
         RaycastHit hit;
+
         if (Physics.Raycast(position, direction, out hit, range, layerMask.value))
         {
-            contact  = hit.point + hit.normal * 0.015f;
+            contact = hit.point + hit.normal * 0.015f;
             rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
 
             if (hit.rigidbody != null && hit.transform.tag != "Player")
@@ -527,11 +576,11 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
             string tag = hit.transform.tag;
             GameObject decal = null;
-            if (tag == "Untagged")                  decal = untagged;
-            else if (tag == "Concrete")             decal = Concrete;
-            else if (tag == "Wood")                 decal = Wood;
+            if (tag == "Untagged") decal = untagged;
+            else if (tag == "Concrete") decal = Concrete;
+            else if (tag == "Wood") decal = Wood;
             else if (tag == "Metal" || tag == "Vehicle") decal = Metal;
-            else if (tag == "Dirt")                 decal = Dirt;
+            else if (tag == "Dirt") decal = Dirt;
 
             if (decal != null)
             {
@@ -550,48 +599,27 @@ public class WeaponScriptNEW1 : MonoBehaviour
             }
         }
 
-        // Железобетонный старт трассера строго из 3D-модели дула на экране
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
         Vector3 start = cam.transform.position + cam.transform.right * 0.28f - cam.transform.up * 0.22f + cam.transform.forward * 0.85f;
 
-        if (weaponCam == null)
-        {
-            GameObject wObj = GameObject.Find("Weapon Camera");
-            if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
-        }
-
+        Camera wCam = GetWeaponCamera();
         Transform muzzle = GetMuzzleTransform();
-        if (muzzle != null && weaponCam != null)
+        if (muzzle != null && wCam != null)
         {
             Vector3 muzzleWorld = muzzle.position;
-            // Если muzzle_flash лежит вне сдвинутого Scar — применяем тот же сдвиг (+0.20 вправо, -0.08 вниз)
             Transform scar = transform.Find("Scar");
             if (scar != null && !muzzle.IsChildOf(scar))
-            {
-                muzzleWorld += weaponCam.transform.right * 0.20f - weaponCam.transform.up * 0.08f;
-            }
+                muzzleWorld += wCam.transform.right * 0.20f - wCam.transform.up * 0.08f;
 
-            Vector3 vp = weaponCam.WorldToViewportPoint(muzzleWorld);
+            Vector3 vp = wCam.WorldToViewportPoint(muzzleWorld);
             if (vp.z > 0.01f)
-            {
                 start = cam.ViewportToWorldPoint(new Vector3(vp.x, vp.y, 0.85f));
-            }
         }
 
         TracerRunner.Spawn(start, endPoint);
-
-        // Отдача — один раз на пулю
         ApplyRecoilKick();
 
-        if (enemyHit)
-        {
-            yield return new WaitForSeconds(0.01f);
-            if (Blood != null) UnityEngine.Object.Instantiate(Blood, contact, rotation);
-            RaycastHit hit2;
-            if (Physics.Raycast(position, direction, out hit2, range, layerMask.value) && hit2.rigidbody != null)
-                hit2.rigidbody.AddForceAtPosition(force * direction, hit2.point);
-        }
-        if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f);
+        if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f * SoundVolume);
         m_LastFrameShot = Time.frameCount;
         PlayAnim("Fire", true);
 
@@ -600,26 +628,28 @@ public class WeaponScriptNEW1 : MonoBehaviour
             AmmoInMag = Mathf.Max(0, AmmoInMag - 1);
             bulletsLeft = AmmoInMag;
         }
+
+        if (enemyHit && Blood != null)
+        {
+            yield return new WaitForSeconds(0.01f);
+            UnityEngine.Object.Instantiate(Blood, contact, rotation);
+        }
     }
 
-
-             private float GetSpreadMultiplier()
+    private float GetSpreadMultiplier()
     {
         if (player != null)
         {
             Rigidbody rb = player.GetComponent<Rigidbody>();
             Collider col = player.GetComponent<Collider>();
 
-            // Проверяем, стоит ли игрок на земле (работает даже в верхней точке прыжка)
             float halfHeight = col != null ? col.bounds.extents.y : 0.9f;
             Vector3 origin = col != null ? col.bounds.center : player.transform.position;
             bool isGrounded = Physics.Raycast(origin, Vector3.down, halfHeight + 0.18f);
 
             if (!isGrounded) return 3.6f;
-            if (rb != null && !Mathf.Approximately(Mathf.Max(0f, Mathf.Abs(rb.velocity.y) - 0.4f), 0f)) return 3.6f;
-
-            // На бегу — заметный разброс
-            if (rb != null && !Mathf.Approximately(Mathf.Max(0f, rb.velocity.magnitude - 3.0f), 0f)) return 1.65f;
+            if (rb != null && Mathf.Abs(rb.velocity.y) > 0.4f) return 3.6f;
+            if (rb != null && rb.velocity.magnitude > 3.0f) return 1.65f;
         }
         if (aiming) return 0.45f;
         return 1f;
@@ -628,27 +658,27 @@ public class WeaponScriptNEW1 : MonoBehaviour
     public virtual AudioSource PlayAudioClip(AudioClip clip, Vector3 position, float volume)
     {
         if (clip == null) return null;
-        GameObject gameObject = new GameObject("One shot audio");
-        gameObject.transform.position = position;
-        AudioSource audioSource = gameObject.AddComponent<AudioSource>();
-        audioSource.clip   = clip;
+        GameObject go = new GameObject("One shot audio");
+        go.transform.position = position;
+        AudioSource audioSource = go.AddComponent<AudioSource>();
+        audioSource.clip = clip;
         audioSource.volume = volume;
-        audioSource.pitch  = UnityEngine.Random.Range(0.95f, 1.05f);
+        audioSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
         audioSource.Play();
-        UnityEngine.Object.Destroy(gameObject, clip.length);
+        UnityEngine.Object.Destroy(go, clip.length);
         return audioSource;
     }
 
     public virtual void fireProjectile()
     {
-        if (!NoLimits && projectiles < 1 || draw || launcjerReload) return;
+        if ((!NoLimits && projectiles < 1) || draw || launcjerReload) return;
         if (projectilePrefab == null) return;
 
-        Vector3 pos = launchPosition != null ? launchPosition.transform.position : base.transform.position;
-        Quaternion rot = launchPosition != null ? launchPosition.transform.rotation : base.transform.rotation;
+        Vector3 pos = launchPosition != null ? launchPosition.transform.position : transform.position;
+        Quaternion rot = launchPosition != null ? launchPosition.transform.rotation : transform.rotation;
 
-        Rigidbody rigidbody = UnityEngine.Object.Instantiate(projectilePrefab, pos, rot);
-        if (rigidbody == null) return;
+        Rigidbody rb = UnityEngine.Object.Instantiate(projectilePrefab, pos, rot);
+        if (rb == null) return;
 
         if (fireLauncherAnimGO != null)
         {
@@ -656,9 +686,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (a != null && a["FireGL"] != null) a.Play("FireGL");
         }
 
-        rigidbody.velocity = base.transform.TransformDirection(new Vector3(0f, 0f, projectileSpeed));
+        rb.velocity = transform.TransformDirection(new Vector3(0f, 0f, projectileSpeed));
 
-        Collider rocketCol = rigidbody.GetComponent<Collider>();
+        Collider rocketCol = rb.GetComponent<Collider>();
         GameObject pl = GameObject.Find("Player");
         if (rocketCol != null && pl != null && pl.transform.root != null)
         {
@@ -674,7 +704,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
     {
         if (NoLimits || reloading || playing) yield break;
         playing = true;
-        if (SoundEnabled && soundEmpty != null) PlayAudioClip(soundEmpty, base.transform.position, 0.7f);
+        if (SoundEnabled && soundEmpty != null) PlayAudioClip(soundEmpty, transform.position, 0.7f * SoundVolume);
         SetAnimSpeed("Fire", 2f);
         PlayAnim("Fire", true);
         yield return new WaitForSeconds(0.2f);
@@ -686,13 +716,13 @@ public class WeaponScriptNEW1 : MonoBehaviour
         if (projectiles > 0)
         {
             launcjerReload = true;
-            canSwicthMode  = false;
+            canSwicthMode = false;
             StartCoroutine(DisableProjectileRenderer());
             yield return new WaitForSeconds(0.5f);
             PlayOneShotSafe(soundReloadLauncher);
             PlayAnimStopAll("Draw");
             yield return new WaitForSeconds(launcherReloadTime);
-            canSwicthMode  = true;
+            canSwicthMode = true;
             launcjerReload = false;
         }
         else
@@ -723,7 +753,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
         if (ammoMode == Ammo.Magazines)
         {
-            reloading     = true;
+            reloading = true;
             canSwicthMode = false;
             if (magazines > 0 && AmmoInMag != bulletsPerMag)
             {
@@ -734,16 +764,16 @@ public class WeaponScriptNEW1 : MonoBehaviour
                 yield return new WaitForSeconds(reloadTime);
                 magazines--;
                 AmmoInMag = bulletsPerMag;
+                bulletsLeft = AmmoInMag;
             }
-            reloading     = false;
+            reloading = false;
             canSwicthMode = true;
-            isFiring      = false;
+            isFiring = false;
         }
-
-        if (ammoMode == Ammo.Bullets && magazines > 0 && AmmoInMag != bulletsPerMag)
+        else if (ammoMode == Ammo.Bullets && magazines > 0 && AmmoInMag != bulletsPerMag)
         {
             canSwicthMode = false;
-            reloading     = true;
+            reloading = true;
             SetAnimSpeed("Reload", reloadAnimSpeed);
             PlayAnimStopAll("Reload");
             CrossFadeAnim("Reload");
@@ -752,21 +782,20 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (magazines > bulletsPerMag)
             {
                 magazines -= bulletsPerMag - AmmoInMag;
-                AmmoInMag  = bulletsPerMag;
+                AmmoInMag = bulletsPerMag;
             }
             else
             {
                 int bullet = Mathf.Clamp(bulletsPerMag, magazines, AmmoInMag + magazines);
                 magazines -= bullet - AmmoInMag;
-                AmmoInMag  = bullet;
+                AmmoInMag = bullet;
             }
+            bulletsLeft = AmmoInMag;
             canSwicthMode = true;
-            reloading     = false;
+            reloading = false;
         }
     }
 
-    // Визуальный подброс: накапливаем импульс в kickRotationOffset,
-    // а LateUpdate плавно гасит его в 0. Никакого ручного "отката" углов.
     public virtual void KickBack()
     {
         if (kickGO == null) return;
@@ -783,7 +812,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         draw = true;
         canSwicthMode = false;
         SetWeaponRenderersEnabled(true);
-        if (SoundEnabled) PlaySourceClip(soundDraw);
+        PlaySourceClip(soundDraw);
         PlayAnimStopAll("Draw");
         yield return new WaitForSeconds(drawTime);
         draw = false;
@@ -791,15 +820,14 @@ public class WeaponScriptNEW1 : MonoBehaviour
         canSwicthMode = true;
         selected = true;
     }
+
     private void SetWeaponRenderersEnabled(bool on)
     {
         Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
         foreach (Renderer r in renderers)
         {
-            if (r == null) continue;
-            if (r == muzzleFlash) continue;
-            string n = r.name.ToLower();
-            if (n.Contains("muzzle")) continue;
+            if (r == null || r == muzzleFlash) continue;
+            if (r.name.ToLower().Contains("muzzle")) continue;
             r.enabled = on;
         }
 
@@ -807,37 +835,27 @@ public class WeaponScriptNEW1 : MonoBehaviour
         foreach (SkinnedMeshRenderer sr in skinned)
         {
             if (sr == null) continue;
-            string n = sr.name.ToLower();
-            if (n.Contains("muzzle")) continue;
+            if (sr.name.ToLower().Contains("muzzle")) continue;
             sr.enabled = on;
         }
 
         if (muzzleFlash != null) muzzleFlash.enabled = false;
     }
 
-private void ForceStopAnimations()
-{
-    Animation a = GetAnim();
-    if (a != null)
+    private void ForceStopAnimations()
     {
-        a.Stop();
-        if (a["Idle"] != null)
+        Animation a = GetAnim();
+        if (a != null)
         {
-            a.Play("Idle");
+            a.Stop();
+            if (a["Idle"] != null) a.Play("Idle");
+            else if (a["Draw"] != null) a.Play("Draw");
         }
-        else if (a["Draw"] != null)
-        {
-            a.Play("Draw");
-        }
-    }
 
-    kickRotationOffset = Vector3.zero;
-    kickRotationVelocity = Vector3.zero;
-    if (kickGO != null)
-    {
-        kickGO.localRotation = kickStartLocalRotation;
+        kickRotationOffset = Vector3.zero;
+        kickRotationVelocity = Vector3.zero;
+        if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
     }
-}
 
     public virtual void OnEnable()
     {
@@ -854,40 +872,25 @@ private void ForceStopAnimations()
         kickRotationVelocity = Vector3.zero;
         if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
 
-        // ОБЯЗАТЕЛЬНЫЙ СБРОС ФЛАГОВ ПРИ ВКЛЮЧЕНИИ
         draw = false;
         reloading = false;
+        bursting = false;
         selected = true;
 
-        // Модель АК-47 должна отрисовываться после переключения слота
         SetWeaponRenderersEnabled(true);
     }
 
-    public virtual void OnDisable()
+        public virtual void OnDisable()
     {
         StopAllCoroutines();
         ResetWeaponState();
+        MobileInputBridge.ZoomToggled = false;
 
-        if (cachedAnimator != null)
-        {
-            cachedAnimator.Rebind();
-            cachedAnimator.Update(0f);
-        }
-
-        Animation a = GetAnim();
-        if (a != null)
-        {
-            a.Stop();
-            a.Rewind();
-            if (a["Idle"] != null) a.Play("Idle");
-        }
-
-        Camera cam = GetMainCamera();
-        if (cam != null) cam.fieldOfView = 60f;
-
-        MouseLook ml = GetActiveMouseLook();
-        if (ml != null) ml.ResetRecoil();
+        if (mainCam != null) mainCam.fieldOfView = 60f;
+        if (weaponCam != null) weaponCam.fieldOfView = 50f;
+        if (mouseLook != null) mouseLook.ResetRecoil();
     }
+
 
     private void ResetWeaponState()
     {
@@ -908,12 +911,10 @@ private void ForceStopAnimations()
         kickRotationOffset = Vector3.zero;
         kickRotationVelocity = Vector3.zero;
 
-        // ВАЖНО: Возвращаем оружие в hipPosition ТОЛЬКО если оно не ноль
         if (hipPosition != Vector3.zero)
-        {
-            base.transform.localPosition = hipPosition;
-        }
-        base.transform.localRotation = startLocalRotation;
+            transform.localPosition = hipPosition;
+
+        transform.localRotation = startLocalRotation;
         if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
     }
 
@@ -927,9 +928,10 @@ private void ForceStopAnimations()
 
         Camera cam = GetMainCamera();
         if (cam != null) cam.fieldOfView = 60f;
-        if (weaponCam != null) weaponCam.fieldOfView = 50f;
+        Camera wCam = GetWeaponCamera();
+        if (wCam != null) wCam.fieldOfView = 50f;
 
-        if (hipPosition != Vector3.zero) base.transform.localPosition = hipPosition;
+        if (hipPosition != Vector3.zero) transform.localPosition = hipPosition;
 
         if (firstMode == fireMode.launcher)
         {
