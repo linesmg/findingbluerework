@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "com.codedimmersions.eostransport": {
-      "version": "file:C:/Users/MronRu/Desktop/FindingBlue Rework/EOSTransport-main",
+      "version": "file:EOSTransport-main",
       "depth": 0,
-      "source": "local",
+      "source": "embedded",
       "dependencies": {
         "com.unity.nuget.newtonsoft-json": "3.2.2"
       }
