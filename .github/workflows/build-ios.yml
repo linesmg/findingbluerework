@@ -70,10 +70,12 @@ jobs:
       - name: Compile Unsigned IPA
         run: |
           if [ -d "build/iOS/iOS" ]; then cd build/iOS/iOS; else cd build/iOS; fi
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build CONFIGURATION_BUILD_DIR=$PWD/out
+          chmod -R +x .
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build CONFIGURATION_BUILD_DIR=$PWD/out
+          codesign --force --deep --sign - out/*.app
           mkdir -p Payload
-          cp -r out/*.app Payload/
-          zip -r FindingBlue_iOS.ipa Payload
+          ditto out/*.app Payload/$(basename out/*.app)
+          zip -qry FindingBlue_iOS.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
