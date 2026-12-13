@@ -102,6 +102,8 @@ public class ShotGunScriptNEW : MonoBehaviour
     private Camera GetMainCamera()
     {
         if (mainCam != null && mainCam.gameObject.activeInHierarchy && mainCam.enabled) return mainCam;
+        if (!gameObject.activeInHierarchy) return mainCam;
+
         if (Camera.main != null && Camera.main.gameObject.activeInHierarchy && Camera.main.enabled)
         {
             mainCam = Camera.main;
@@ -121,8 +123,10 @@ public class ShotGunScriptNEW : MonoBehaviour
     private Camera GetWeaponCamera()
     {
         if (weaponCam != null && weaponCam.gameObject.activeInHierarchy) return weaponCam;
+        if (!gameObject.activeInHierarchy) return weaponCam;
+
         GameObject wObj = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
-        if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
+        if (wObj != null && wObj.activeInHierarchy) weaponCam = wObj.GetComponent<Camera>();
         return weaponCam;
     }
 
@@ -265,7 +269,6 @@ public class ShotGunScriptNEW : MonoBehaviour
             for (int i = 0; i < count; i++)
                 StartCoroutine(FireOneShot());
 
-            // Звук и анимация — ровно 1 раз за залп, а не 10 раз!
             if (SoundOn && soundFire != null)
             {
                 AudioSource src = GetComponent<AudioSource>();
@@ -568,10 +571,10 @@ public class ShotGunScriptNEW : MonoBehaviour
         transform.localRotation = startLocalRotation;
         if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
 
-        Camera cam = GetMainCamera();
-        if (cam != null) cam.fieldOfView = 60f;
-        Camera wCam = GetWeaponCamera();
-        if (wCam != null) wCam.fieldOfView = 50f;
+        Camera cam = gameObject.activeInHierarchy ? GetMainCamera() : mainCam;
+        if (cam != null && cam.gameObject.activeInHierarchy) cam.fieldOfView = 60f;
+        Camera wCam = gameObject.activeInHierarchy ? GetWeaponCamera() : weaponCam;
+        if (wCam != null && wCam.gameObject.activeInHierarchy) wCam.fieldOfView = 50f;
     }
 
     public virtual void Deselect()

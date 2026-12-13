@@ -199,7 +199,7 @@ namespace EpicTransport
             if (libs.Length > 0) librarypath = UnityEditor.AssetDatabase.GUIDToAssetPath(libs[0]);
             else throw new System.IO.FileNotFoundException($"EOS Assembly '{Epic.OnlineServices.Common.LIBRARY_NAME}' Not Found in Unity Project.", Epic.OnlineServices.Common.LIBRARY_NAME);
 
-            libraryPointer = LoadLibrary(librarypath);
+            libraryPointer = LoadLibrary(System.IO.Path.GetFullPath(librarypath));
             if (libraryPointer == IntPtr.Zero) throw new Exception("Failed to load library: " + librarypath);
 
             Bindings.Hook(libraryPointer, GetProcAddress);
@@ -220,14 +220,15 @@ namespace EpicTransport
             }
         }
 
-        private void Start()
+                private void Start()
         {
-            if (NetworkManager.singleton.dontDestroyOnLoad)
+            if (NetworkManager.singleton != null && NetworkManager.singleton.dontDestroyOnLoad)
             {
                 transform.parent = null;
                 DontDestroyOnLoad(this);
             }
         }
+
 
         private void FixedUpdate() => Tick();
 
@@ -300,18 +301,37 @@ namespace EpicTransport
                 //we are using just connect interface
                 if (options.ConnectInterfaceCredentialType == ExternalCredentialType.DeviceidAccessToken)
                 {
-                    try
+                                        try
                     {
                         TransportLogger.Log("using device id");
-
-                        CreateDeviceIdOptions idopt = new CreateDeviceIdOptions() { DeviceModel = SystemInfo.deviceModel };
-                        instance.Platform.GetConnectInterface().CreateDeviceId(ref idopt, null, (ref CreateDeviceIdCallbackInfo cb) =>
+                        bool isClone = false;
+#if UNITY_EDITOR
+                        isClone = Application.dataPath.Contains("_clone_");
+#endif
+                        if (isClone)
                         {
-                            TransportLogger.Log("done");
-                            if (cb.ResultCode != Result.Success && cb.ResultCode != Result.DuplicateNotAllowed) throw new EOSSDKException(cb.ResultCode, "Failed to create device ID!");
-                            TransportLogger.Log("got device id ig");
-                            instance.ConnectInterfaceLogin();
-                        });
+                            var delOpt = new DeleteDeviceIdOptions();
+                            instance.Platform.GetConnectInterface().DeleteDeviceId(ref delOpt, null, (ref DeleteDeviceIdCallbackInfo delCb) =>
+                            {
+                                CreateDeviceIdOptions idopt = new CreateDeviceIdOptions() { DeviceModel = SystemInfo.deviceModel + "_Clone" };
+                                instance.Platform.GetConnectInterface().CreateDeviceId(ref idopt, null, (ref CreateDeviceIdCallbackInfo cb) =>
+                                {
+                                    if (cb.ResultCode != Result.Success && cb.ResultCode != Result.DuplicateNotAllowed) throw new EOSSDKException(cb.ResultCode, "Failed to create device ID!");
+                                    instance.ConnectInterfaceLogin();
+                                });
+                            });
+                        }
+                        else
+                        {
+                            CreateDeviceIdOptions idopt = new CreateDeviceIdOptions() { DeviceModel = SystemInfo.deviceModel };
+                            instance.Platform.GetConnectInterface().CreateDeviceId(ref idopt, null, (ref CreateDeviceIdCallbackInfo cb) =>
+                            {
+                                TransportLogger.Log("done");
+                                if (cb.ResultCode != Result.Success && cb.ResultCode != Result.DuplicateNotAllowed) throw new EOSSDKException(cb.ResultCode, "Failed to create device ID!");
+                                TransportLogger.Log("got device id ig");
+                                instance.ConnectInterfaceLogin();
+                            });
+                        }
                     }
                     catch (Exception e) { Debug.LogException(e); }
                 }
@@ -465,23 +485,28 @@ namespace EpicTransport
         static readonly ProfilerMarker k_MyCodeMarker = new ProfilerMarker("EOSManager Tick");
 #endif
 
-        internal static void Tick()
+                internal static void Tick()
         {
-            if (instance.Platform != null)
+            if (instance != null && instance.Platform != null)
             {
-#if EOSTRANSPORT_DEBUG
-                k_MyCodeMarker.Begin();
-#endif
-
-                instance.Platform.Tick();
-
-#if EOSTRANSPORT_DEBUG
-                k_MyCodeMarker.End();
-#endif
+                try
+                {
+                    instance.Platform.Tick();
+                }
+                catch { }
             }
         }
 
         #endregion
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                isConnecting = false;
+                initialized = false;
+            }
+        }
 
         private void OnApplicationQuit()
         {

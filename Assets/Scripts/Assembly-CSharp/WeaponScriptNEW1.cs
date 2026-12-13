@@ -1,5 +1,4 @@
-﻿﻿// WeaponScriptNEW1.cs
-using System;
+﻿﻿using System;
 using System.Collections;
 using UnityEngine;
 
@@ -123,11 +122,9 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private bool reloadAxisMissing;
     private bool switchAxisMissing;
 
-    // Burst heat
     private float burstHeat = 0f;
     private float lastFireTime = -10f;
 
-    // Recoil (передаётся в MouseLook)
     [Header("Recoil (balanced PC/Mobile)")]
     public float recoilPitchPerShot = 0.9f;
     public float recoilYawPerShot = 0.35f;
@@ -138,7 +135,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private float recoilAccumPitch = 0f;
     private float lastShotForRecoil = -10f;
 
-    // Визуальный подброс ствола (kickGO)
     private Vector3 kickRotationOffset = Vector3.zero;
     private Vector3 kickRotationVelocity = Vector3.zero;
     private Quaternion kickStartLocalRotation = Quaternion.identity;
@@ -166,6 +162,8 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private Camera GetMainCamera()
     {
         if (mainCam != null && mainCam.gameObject.activeInHierarchy) return mainCam;
+        if (!gameObject.activeInHierarchy) return mainCam;
+
         if (Camera.main != null && Camera.main.gameObject.activeInHierarchy)
         {
             mainCam = Camera.main;
@@ -186,14 +184,17 @@ public class WeaponScriptNEW1 : MonoBehaviour
     private Camera GetWeaponCamera()
     {
         if (weaponCam != null && weaponCam.gameObject.activeInHierarchy) return weaponCam;
+        if (!gameObject.activeInHierarchy) return weaponCam;
+
         GameObject wObj = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
-        if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
+        if (wObj != null && wObj.activeInHierarchy) weaponCam = wObj.GetComponent<Camera>();
         return weaponCam;
     }
 
     private MouseLook GetActiveMouseLook()
     {
         if (mouseLook != null) return mouseLook;
+        if (!gameObject.activeInHierarchy) return null;
 
         Camera cam = GetMainCamera();
         if (cam != null)
@@ -880,17 +881,16 @@ public class WeaponScriptNEW1 : MonoBehaviour
         SetWeaponRenderersEnabled(true);
     }
 
-        public virtual void OnDisable()
+    public virtual void OnDisable()
     {
         StopAllCoroutines();
         ResetWeaponState();
         MobileInputBridge.ZoomToggled = false;
 
-        if (mainCam != null) mainCam.fieldOfView = 60f;
-        if (weaponCam != null) weaponCam.fieldOfView = 50f;
+        if (mainCam != null && mainCam.gameObject.activeInHierarchy) mainCam.fieldOfView = 60f;
+        if (weaponCam != null && weaponCam.gameObject.activeInHierarchy) weaponCam.fieldOfView = 50f;
         if (mouseLook != null) mouseLook.ResetRecoil();
     }
-
 
     private void ResetWeaponState()
     {
@@ -923,13 +923,13 @@ public class WeaponScriptNEW1 : MonoBehaviour
         selected = false;
         StopAllCoroutines();
         ResetWeaponState();
-        ForceStopAnimations();
+        if (gameObject.activeInHierarchy) ForceStopAnimations();
         MobileInputBridge.ZoomToggled = false;
 
-        Camera cam = GetMainCamera();
-        if (cam != null) cam.fieldOfView = 60f;
-        Camera wCam = GetWeaponCamera();
-        if (wCam != null) wCam.fieldOfView = 50f;
+        Camera cam = gameObject.activeInHierarchy ? GetMainCamera() : mainCam;
+        if (cam != null && cam.gameObject.activeInHierarchy) cam.fieldOfView = 60f;
+        Camera wCam = gameObject.activeInHierarchy ? GetWeaponCamera() : weaponCam;
+        if (wCam != null && wCam.gameObject.activeInHierarchy) wCam.fieldOfView = 50f;
 
         if (hipPosition != Vector3.zero) transform.localPosition = hipPosition;
 

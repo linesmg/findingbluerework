@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.codedimmersions.eostransport": "file:../EOSTransport-main",
+    "com.codedimmersions.eostransport": "file:C:/Users/MronRu/Desktop/FindingBlue Rework/EOSTransport-main",
     "com.unity.2d.sprite": "1.0.0",
     "com.unity.2d.tilemap": "1.0.0",
     "com.unity.ads": "4.4.2",
@@ -19,6 +19,7 @@
     "com.unity.ugui": "2.0.0",
     "com.unity.vectorgraphics": "2.0.0-preview.25",
     "com.unity.xr.legacyinputhelpers": "2.1.12",
+    "com.veriorpies.parrelsync": "https://github.com/VeriorPies/ParrelSync.git?path=/ParrelSync",
     "com.unity.modules.ai": "1.0.0",
     "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.animation": "1.0.0",

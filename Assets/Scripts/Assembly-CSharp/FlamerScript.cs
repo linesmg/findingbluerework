@@ -653,10 +653,16 @@ public class FlamerScript : MonoBehaviour
     public virtual void Deselect()
     {
         selected = false;
-        Camera mCam = GetMainCamera();
-        Camera wCam = GetWeaponCamera();
-        if (mCam != null) mCam.fieldOfView = 60f;
-        if (wCam != null) wCam.fieldOfView = 50f;
+        if (mainCamera != null && mainCamera.activeInHierarchy)
+        {
+            Camera mCam = mainCamera.GetComponent<Camera>();
+            if (mCam != null) mCam.fieldOfView = 60f;
+        }
+        if (weaponCamera != null && weaponCamera.activeInHierarchy)
+        {
+            Camera wCam = weaponCamera.GetComponent<Camera>();
+            if (wCam != null) wCam.fieldOfView = 50f;
+        }
         base.transform.localPosition = hipPosition;
         StopFlame();
     }
@@ -684,13 +690,24 @@ public class FlamerScript : MonoBehaviour
 
     private Camera GetMainCamera()
     {
+        if (mainCamera != null && mainCamera.activeInHierarchy)
+        {
+            Camera mc = mainCamera.GetComponent<Camera>();
+            if (mc != null && mc.enabled) return mc;
+        }
+        if (!gameObject.activeInHierarchy) return mainCamera != null ? mainCamera.GetComponent<Camera>() : null;
+
         if (Camera.main != null && Camera.main.gameObject.activeInHierarchy && Camera.main.enabled)
+        {
+            mainCamera = Camera.main.gameObject;
             return Camera.main;
+        }
         foreach (Camera c in FindObjectsOfType<Camera>())
         {
             if (c == null || !c.gameObject.activeInHierarchy || !c.enabled) continue;
             string n = c.name.ToLower();
             if (n.Contains("weapon") || n.Contains("ui") || n.Contains("canvas")) continue;
+            mainCamera = c.gameObject;
             return c;
         }
         return null;
@@ -698,13 +715,15 @@ public class FlamerScript : MonoBehaviour
 
     private Camera GetWeaponCamera()
     {
-        if (weaponCamera != null)
+        if (weaponCamera != null && weaponCamera.activeInHierarchy)
         {
             Camera wc = weaponCamera.GetComponent<Camera>();
             if (wc != null) return wc;
         }
+        if (!gameObject.activeInHierarchy) return weaponCamera != null ? weaponCamera.GetComponent<Camera>() : null;
+
         GameObject wObj = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
-        if (wObj != null)
+        if (wObj != null && wObj.activeInHierarchy)
         {
             weaponCamera = wObj;
             return wObj.GetComponent<Camera>();

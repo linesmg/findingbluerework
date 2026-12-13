@@ -79,7 +79,6 @@ public class SniperScript : MonoBehaviour
     private bool runButtonMissing;
     private bool reloadAxisMissing;
 
-    // Визуальный возврат отдачи
     private Quaternion kickStartLocalRotation = Quaternion.identity;
     private Vector3 kickRotationOffset = Vector3.zero;
     private Vector3 kickRotationVelocity = Vector3.zero;
@@ -114,6 +113,8 @@ public class SniperScript : MonoBehaviour
     {
         if (mainCam != null && mainCam.gameObject.activeInHierarchy && mainCam.enabled)
             return mainCam;
+        if (!gameObject.activeInHierarchy) return mainCam;
+
         if (Camera.main != null && Camera.main.gameObject.activeInHierarchy && Camera.main.enabled)
         {
             mainCam = Camera.main;
@@ -133,8 +134,10 @@ public class SniperScript : MonoBehaviour
     private Camera GetWeaponCamera()
     {
         if (weaponCam != null && weaponCam.gameObject.activeInHierarchy) return weaponCam;
+        if (!gameObject.activeInHierarchy) return weaponCam;
+
         GameObject wObj = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
-        if (wObj != null) weaponCam = wObj.GetComponent<Camera>();
+        if (wObj != null && wObj.activeInHierarchy) weaponCam = wObj.GetComponent<Camera>();
         return weaponCam;
     }
 
@@ -203,7 +206,8 @@ public class SniperScript : MonoBehaviour
         if (kickGO != null) kickGO.localRotation = kickStartLocalRotation;
 
         ShowRenderers(true);
-        ResetAnimationToIdle();
+        if (gameObject.activeInHierarchy)
+            ResetAnimationToIdle();
         RestoreCameraFov();
     }
 
@@ -219,7 +223,7 @@ public class SniperScript : MonoBehaviour
 
     private void ResetAnimationToIdle()
     {
-        if (weaponAnim == null) return;
+        if (!gameObject.activeInHierarchy || weaponAnim == null) return;
         Animation anim = weaponAnim.GetComponent<Animation>();
         if (anim == null)
         {
@@ -246,10 +250,10 @@ public class SniperScript : MonoBehaviour
 
     private void RestoreCameraFov()
     {
-        Camera mCam = GetMainCamera();
-        Camera wCam = GetWeaponCamera();
-        if (mCam != null) mCam.fieldOfView = 60f;
-        if (wCam != null) wCam.fieldOfView = 50f;
+        Camera mCam = gameObject.activeInHierarchy ? GetMainCamera() : mainCam;
+        Camera wCam = gameObject.activeInHierarchy ? GetWeaponCamera() : weaponCam;
+        if (mCam != null && mCam.gameObject.activeInHierarchy) mCam.fieldOfView = 60f;
+        if (wCam != null && wCam.gameObject.activeInHierarchy) wCam.fieldOfView = 50f;
     }
 
     public virtual void Start()
@@ -468,7 +472,6 @@ public class SniperScript : MonoBehaviour
             }
         }
 
-        // Дополнительный широкий хитбокс снайперки — но не сквозь стены и без двойного урона
         int fxLayer = LayerMask.NameToLayer("TransparentFX");
         if (fxLayer >= 0)
         {

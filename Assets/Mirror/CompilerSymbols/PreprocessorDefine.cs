@@ -34,10 +34,14 @@ namespace Mirror
             if (newDefines != currentDefines)
             {
 #if UNITY_2021_2_OR_NEWER
+            try
+            {
                 PlayerSettings.SetScriptingDefineSymbols(UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(EditorUserBuildSettings.selectedBuildTargetGroup), newDefines);
+            }
+            catch { }
 #else
-                // Deprecated in Unity 2023.1
-                PlayerSettings.SetScriptingDefineSymbolsForGroup(EditorUserBuildSettings.selectedBuildTargetGroup, newDefines);
+            // Deprecated in Unity 2023.1
+            PlayerSettings.SetScriptingDefineSymbolsForGroup(EditorUserBuildSettings.selectedBuildTargetGroup, newDefines);
 #endif
             }
         }
