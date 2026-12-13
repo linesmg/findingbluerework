@@ -169,23 +169,34 @@ public class LevelSelectUI : MonoBehaviour
         );
 
 
-        for (int i = 0; i < stageButtons.Length; i++)
+                for (int i = 0; i < stageButtons.Length; i++)
         {
             int stageNum = i + 1;
+
+            // На 11-м уровне этапа s116 не существует — прячем 6-ю кнопку
+            if (levelNum == 11 && stageNum == 6)
+            {
+                stageButtons[i].gameObject.SetActive(false);
+                continue;
+            }
+            stageButtons[i].gameObject.SetActive(true);
+
             int stars = GetStageStars(levelNum, stageNum);
             bool isLocked = !hasKey && (stageNum > unlockedStage) && (stars == 0);
 
+            string stageTitle = (levelNum == 11 && stageNum == 5) ? "Final" : $"Stage {stageNum}";
 
             TMP_Text label = stageButtons[i].GetComponentInChildren<TMP_Text>();
             if (label != null)
             {
                 string filled = new string('★', stars);
                 string empty  = new string('☆', 3 - stars);
-                label.text = $"Stage {stageNum}\n<size=75%><color=#FFD700>{filled}</color><color=#888888>{empty}</color></size>";
+                label.text = $"{stageTitle}\n<size=75%><color=#FFD700>{filled}</color><color=#888888>{empty}</color></size>";
             }
 
             SetButtonLocked(stageButtons[i], isLocked);
         }
+
     }
 
         private void LoadStage(int stageNum)

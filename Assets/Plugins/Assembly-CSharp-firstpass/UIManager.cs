@@ -725,9 +725,11 @@ public class UIManager : MonoBehaviour
 		}
 	}
 
-	public virtual void Update()
+		public virtual void Update()
 	{
-		if (uiCameras == null || uiCameras.Length == 0) return;
+		if (uiCameras == null || uiCameras.Length == 0 || uiCameras[0] == null || uiCameras[0].camera == null) return;
+		if (pointerPoller == null || pointers == null) return;
+
 		time = Time.realtimeSinceStartup;
 		realtimeDelta = time - startTime;
 		startTime = time;
@@ -743,6 +745,7 @@ public class UIManager : MonoBehaviour
 		}
 	}
 
+
 	protected void DispatchInput()
 	{
 		numNonUIHits = 0;
@@ -757,7 +760,7 @@ public class UIManager : MonoBehaviour
 			{
 				for (int k = 0; k < uiCameras.Length; k++)
 				{
-					if (uiCameras[k].camera.gameObject.activeInHierarchy)
+					if (uiCameras[k] != null && uiCameras[k].camera != null && uiCameras[k].camera.gameObject.activeInHierarchy)
 					{
 						DispatchHelper(ref pointers[k, activePointers[j]], k);
 						if (mouseTouchListeners != null)

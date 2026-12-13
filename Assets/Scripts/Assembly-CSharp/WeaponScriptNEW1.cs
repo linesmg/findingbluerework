@@ -156,7 +156,7 @@ public class WeaponScriptNEW1 : MonoBehaviour
         get { return item != null ? item.a2 : fallbackAmmo; }
         set { fallbackAmmo = value; if (item != null) item.a2 = value; }
     }
-    private bool SoundEnabled { get { return stScript == null || stScript.soundOn == 0; } }
+    private bool SoundEnabled { get { return !Mathf.Approximately(Mathf.Max(0f, PlayerPrefs.GetFloat("SoundVolume", 1f) - 0.01f), 0f); } }
     public bool NoLimits { get { return PreviewLabs.PlayerPrefs.GetInt("w1") == 1; } }
 
     private Camera GetMainCamera()
@@ -485,12 +485,14 @@ public class WeaponScriptNEW1 : MonoBehaviour
             if (AmmoInMag <= 0 && !NoLimits) StartCoroutine(OutOfAmmo());
             yield break;
         }
-        // Burst heat accumulation
-        if (Time.time - lastFireTime < 0.25f)
-            burstHeat = Mathf.Min(burstHeat + 0.35f, 1.4f);
+                // Сбалансированный нагрев разброса при зажиме (как в CS2)
+        if (!Mathf.Approximately(Mathf.Max(0f, 0.25f - (Time.time - lastFireTime)), 0f))
+            burstHeat = Mathf.Min(burstHeat + 0.22f, 1.1f);
         else
             burstHeat = 0f;
         lastFireTime = Time.time;
+
+
 
         Camera cam = GetMainCamera();
         if (cam == null) yield break;
@@ -500,11 +502,12 @@ public class WeaponScriptNEW1 : MonoBehaviour
             ? aimHit.point
             : aimRay.GetPoint(range);
 
-        float spreadMultiplier = GetSpreadMultiplier();
-        float totalSpread      = (0.018f + burstHeat * 0.032f) * spreadMultiplier;
+                        float spreadMultiplier = GetSpreadMultiplier();
+        float totalSpread      = (0.008f + burstHeat * 0.022f) * spreadMultiplier;
         Vector3 spread = new Vector3(
             UnityEngine.Random.Range(-1f, 1f) * totalSpread,
             UnityEngine.Random.Range(-1f, 1f) * totalSpread, 0f);
+
 
         Vector3 baseDir   = cam.transform.forward;
         Vector3 direction = (baseDir + cam.transform.right * spread.x + cam.transform.up * spread.y).normalized;
@@ -600,15 +603,25 @@ public class WeaponScriptNEW1 : MonoBehaviour
     }
 
 
-    private float GetSpreadMultiplier()
+             private float GetSpreadMultiplier()
     {
-        Rigidbody rb = player != null ? player.GetComponent<Rigidbody>() : null;
-        if (rb != null)
+        if (player != null)
         {
-            if (Mathf.Abs(rb.velocity.y) > 0.5f) return 3.2f;
-            if (rb.velocity.magnitude > 3f)      return 1.7f;
+            Rigidbody rb = player.GetComponent<Rigidbody>();
+            Collider col = player.GetComponent<Collider>();
+
+            // Проверяем, стоит ли игрок на земле (работает даже в верхней точке прыжка)
+            float halfHeight = col != null ? col.bounds.extents.y : 0.9f;
+            Vector3 origin = col != null ? col.bounds.center : player.transform.position;
+            bool isGrounded = Physics.Raycast(origin, Vector3.down, halfHeight + 0.18f);
+
+            if (!isGrounded) return 3.6f;
+            if (rb != null && !Mathf.Approximately(Mathf.Max(0f, Mathf.Abs(rb.velocity.y) - 0.4f), 0f)) return 3.6f;
+
+            // На бегу — заметный разброс
+            if (rb != null && !Mathf.Approximately(Mathf.Max(0f, rb.velocity.magnitude - 3.0f), 0f)) return 1.65f;
         }
-        if (aiming) return 0.55f;
+        if (aiming) return 0.45f;
         return 1f;
     }
 

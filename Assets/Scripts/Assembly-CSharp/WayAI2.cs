@@ -366,33 +366,23 @@ public class WayAI2 : MonoBehaviour
 		return new _0024onOffTimer_00241025(this).GetEnumerator();
 	}
 
-	public virtual bool CanSeeTarget()
+		public virtual bool CanSeeTarget()
 	{
-		if (!(target != null))
+		if (target == null) return false;
+		if (Vector3.Distance(target.position, myTransform.position) > (float)chaseRange) return false;
+
+		Collider targetCol = target.GetComponent<Collider>();
+		Vector3 aimPoint = targetCol != null ? targetCol.bounds.center : target.position;
+		Vector3 eyeOrigin = myTransform.position + Vector3.up * 0.5f;
+
+		RaycastHit hitInfo;
+		if (Physics.Linecast(eyeOrigin, aimPoint, out hitInfo))
 		{
-			goto IL_00d7;
+			return hitInfo.collider != null && (hitInfo.collider.CompareTag("Player") || hitInfo.collider.transform.root == target.root);
 		}
-		int num;
-		if (!(Vector3.Distance(target.position, myTransform.position) <= (float)chaseRange))
-		{
-			num = 0;
-		}
-		else
-		{
-			RaycastHit hitInfo = default(RaycastHit);
-			if (!Physics.Linecast(myTransform.position, new Vector3(target.position.x, myTransform.position.y, target.position.z), out hitInfo))
-			{
-				goto IL_00d7;
-			}
-			num = ((!(hitInfo.collider.gameObject.tag != "Player")) ? 1 : 0);
-		}
-		goto IL_00de;
-		IL_00de:
-		return (byte)num != 0;
-		IL_00d7:
-		num = 0;
-		goto IL_00de;
+		return false;
 	}
+
 
 	public virtual void OnDrawGizmosSelected()
 	{

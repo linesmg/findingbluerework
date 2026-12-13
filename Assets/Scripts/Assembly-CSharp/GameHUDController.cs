@@ -199,11 +199,25 @@ public class GameHUDController : MonoBehaviour
         WireButtons();
         WireSliders();
 
+        isPaused = false;
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+
+        float initSoundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        for (int i = 0; i < allSaveTools.Length; i++)
+        {
+            SaveTool st = allSaveTools[i] as SaveTool;
+            if (st != null) st.soundOn = initSoundVol > 0.01f ? 1 : 0;
+        }
+
+
         BoostMobileTouchTargets();
         RefreshAudioSourceCache();
         UpdateHealthFromScript();
         UpdateHealthUI();
         ApplyAudioVolumes();
+
     }
 
     private void UpdateMobileUIVisibility()
@@ -323,6 +337,7 @@ public class GameHUDController : MonoBehaviour
         UpdateWeaponAndAmmo();
         UpdateKills();
         CheckWinLoseConditions();
+        SyncLiveOneShotAudio();
     }
 
     private void LateUpdate()
@@ -796,40 +811,79 @@ public class GameHUDController : MonoBehaviour
             endTitleText.color = isWin ? starGold : hpRed;
         }
 
+                bool isFinalStage = (chapter == 11 && stage == 5);
+
+        if (endTitleText != null)
+        {
+            if (isWin)
+                endTitleText.text = isFinalStage ? "GAME COMPLETED!" : "STAGE CLEAR";
+            else
+                endTitleText.text = "MISSION FAILED";
+
+            endTitleText.color = isWin ? starGold : hpRed;
+        }
+
         if (starImages != null)
         {
             for (int i = 0; i < starImages.Length; i++)
             {
                 if (starImages[i] == null) continue;
-                bool earned = isWin && i < earnedStars;
+                bool earned = isWin && (i != earnedStars && earnedStars != 0 && (i == 0 || (i == 1 && earnedStars == 3) || (i == 2 && earnedStars == 3)));
                 starImages[i].gameObject.SetActive(earned);
                 if (earned) starImages[i].color = starGold;
             }
         }
 
-        if (starsText != null) starsText.text = $"{earnedStars} / 3 STARS";
+        if (starsText != null)
+        {
+            starsText.text = (isWin && isFinalStage)
+                ? $"{earnedStars} / 3 STARS\nAll 65 stages cleared. The WhiteMons are finally safe!"
+                : $"{earnedStars} / 3 STARS";
+        }
 
         if (isWin)
         {
-            if (earnedStars == 3 && prevStars < 3)
+            int goldEarned = 0;
+            string reasonNote = string.Empty;
+
+            if (earnedStars == 3 && prevStars != 3)
             {
-                if (rewardText != null) rewardText.text = "+10 GOLD";
-                AddGold(10);
+                goldEarned += 10;
             }
             else if (earnedStars == 3)
             {
-                if (rewardText != null) rewardText.text = "0 GOLD (Already Earned)";
+                reasonNote = "Already Earned";
             }
             else
             {
+                string sceneName = SceneManager.GetActiveScene().name;
+                bool isAnimalStage = sceneName.EndsWith("16") || sceneName.Equals("s115", StringComparison.OrdinalIgnoreCase);
+                reasonNote = isAnimalStage ? "Animal Killed" : "Whitemon Killed";
+            }
+
+            bool gotFinalBonus = false;
+            if (isFinalStage && PlayerPrefs.GetInt("FinalBonusClaimed", 0) == 0)
+            {
+                PlayerPrefs.SetInt("FinalBonusClaimed", 1);
+                goldEarned += 100;
+                gotFinalBonus = true;
+            }
+
+            if (goldEarned != 0)
+            {
+                AddGold(goldEarned);
                 if (rewardText != null)
                 {
-                    string sceneName = SceneManager.GetActiveScene().name;
-                    rewardText.text = sceneName.EndsWith("16")
-                        ? "0 GOLD\n(Animal Killed)"
-                        : "0 GOLD\n(Whitemon Killed)";
+                    rewardText.text = gotFinalBonus
+                        ? $"+{goldEarned} GOLD (FINAL BONUS!)"
+                        : $"+{goldEarned} GOLD";
                 }
             }
+            else if (rewardText != null)
+            {
+                rewardText.text = $"0 GOLD\n({reasonNote})";
+            }
+
             SaveProgress(starKey, prevStars);
         }
         else if (rewardText != null)
@@ -837,7 +891,7 @@ public class GameHUDController : MonoBehaviour
             rewardText.text = "TRY AGAIN";
         }
 
-        if (nextStageButton != null) nextStageButton.gameObject.SetActive(isWin);
+        if (nextStageButton != null) nextStageButton.gameObject.SetActive(isWin && !isFinalStage);
     }
 
     private void UnlockNextLevel()
@@ -924,14 +978,15 @@ public class GameHUDController : MonoBehaviour
     // Pause / Scene
     // ------------------------------------------------------------------
 
-    private void TogglePause()
+        private void TogglePause()
     {
         if (isGameOver) return;
 
         isPaused = !isPaused;
         Time.timeScale = isPaused ? 0f : 1f;
+        AudioListener.pause = false;
         ApplyAudioVolumes();
-        AudioListener.pause = isPaused;
+
 
         if (pauseMenuPanel != null)
         {
@@ -946,6 +1001,7 @@ public class GameHUDController : MonoBehaviour
             }
         }
     }
+
 
     private void PrepareForSceneLoad()
     {
@@ -971,12 +1027,14 @@ public class GameHUDController : MonoBehaviour
         SceneManager.LoadScene(GetNextSceneName(chapter, stage));
     }
 
-    private string GetNextSceneName(int chap, int stg)
+        private string GetNextSceneName(int chap, int stg)
     {
+        if (chap == 11 && stg >= 5) return MainMenuScene;
         if (stg < 6) return $"s{chap}{stg + 1}";
         if (chap < 11) return $"s{chap + 1}1";
         return MainMenuScene;
     }
+
 
     private void ParseSceneName(string sceneName)
     {
@@ -1006,19 +1064,24 @@ public class GameHUDController : MonoBehaviour
     // Audio
     // ------------------------------------------------------------------
 
-    private void OnPauseSoundChanged(float val)
+            private void OnPauseSoundChanged(float val)
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
-        PlayerPrefs.SetInt("soundON", val > 0.01f ? 1 : 0);
+        int isOn = val > 0.01f ? 1 : 0;
+        PlayerPrefs.SetInt("soundON", isOn);
         try
         {
-            PreviewLabs.PlayerPrefs.SetInt("soundOn", val > 0.01f ? 1 : 0);
+            PreviewLabs.PlayerPrefs.SetInt("soundOn", isOn);
             PreviewLabs.PlayerPrefs.Flush();
         }
         catch { }
 
-        SaveTool st = FindObjectOfType<SaveTool>();
-        if (st != null) st.soundOn = val > 0.01f ? 1 : 0;
+        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        for (int i = 0; i < allSaveTools.Length; i++)
+        {
+            SaveTool st = allSaveTools[i] as SaveTool;
+            if (st != null) st.soundOn = isOn;
+        }
 
         PlayerPrefs.Save();
         UpdateSoundLabel(val);
@@ -1029,19 +1092,28 @@ public class GameHUDController : MonoBehaviour
     private void OnPauseMusicChanged(float val)
     {
         PlayerPrefs.SetFloat("MusicVolume", val);
-        PlayerPrefs.SetInt("musicON", val > 0.01f ? 1 : 0);
+        int isOn = val > 0.01f ? 1 : 0;
+        PlayerPrefs.SetInt("musicON", isOn);
         try
         {
-            PreviewLabs.PlayerPrefs.SetInt("musicOn", val > 0.01f ? 1 : 0);
+            PreviewLabs.PlayerPrefs.SetInt("musicOn", isOn);
             PreviewLabs.PlayerPrefs.Flush();
         }
         catch { }
+
+        UnityEngine.Object[] allSaveTools = FindObjectsOfType(typeof(SaveTool), true);
+        for (int i = 0; i < allSaveTools.Length; i++)
+        {
+            SaveTool st = allSaveTools[i] as SaveTool;
+            if (st != null) st.musicOn = isOn;
+        }
 
         PlayerPrefs.Save();
         UpdateMusicLabel(val);
         UpdatePauseMusicIcon(val);
         ApplyAudioVolumes();
     }
+
 
     private void OnPauseSensChanged(float val)
     {
@@ -1079,20 +1151,24 @@ public class GameHUDController : MonoBehaviour
         pauseMusicIconImage.sprite = whitePauseMusicSprites[idx] ?? pauseMusicLevelSprites[idx];
     }
 
-    private bool IsMusicSource(AudioSource src)
+        private bool IsMusicSource(AudioSource src)
     {
         if (src == null) return false;
+        if (src == sceneMusicSource) return true;
+
         string objName = src.gameObject != null ? src.gameObject.name.ToLower() : string.Empty;
         string clipName = src.clip != null ? src.clip.name.ToLower() : string.Empty;
 
         if (objName.Contains("player") || objName.Contains("foot") || objName.Contains("step") ||
-            objName.Contains("flamer") || objName.Contains("weapon") ||
+            objName.Contains("flamer") || objName.Contains("weapon") || objName.Contains("one shot") ||
             clipName.Contains("step") || clipName.Contains("foot") || clipName.Contains("walk") ||
-            clipName.Contains("run") || clipName.Contains("fire") || clipName.Contains("flame"))
+            clipName.Contains("run") || clipName.Contains("fire") || clipName.Contains("flame") ||
+            clipName.Contains("shot") || clipName.Contains("reload") || clipName.Contains("empty"))
             return false;
 
         if (objName.Contains("bgm") || objName.Contains("music") || objName.Contains("soundtrack") ||
-            clipName.Contains("bgm") || clipName.Contains("music") || clipName.Contains("theme"))
+            clipName.Contains("bgm") || clipName.Contains("music") || clipName.Contains("theme") ||
+            clipName.Contains("stage"))
             return true;
 
         if (src.loop && src.transform.root != null && src.transform.root.name != "Player")
@@ -1110,6 +1186,7 @@ public class GameHUDController : MonoBehaviour
             if (IsMusicSource(src))
             {
                 sceneMusicSource = src;
+                sceneMusicSource.ignoreListenerPause = true;
                 break;
             }
         }
@@ -1120,6 +1197,23 @@ public class GameHUDController : MonoBehaviour
         if (sceneMusicSource != null) return;
 
         AudioClip bgmClip = Resources.Load<AudioClip>("StageMusic");
+        if (bgmClip == null)
+        {
+            // Ищем любой длинный фоновый трек в ресурсах/памяти, если StageMusic не найден по имени
+            foreach (AudioClip clip in Resources.FindObjectsOfTypeAll<AudioClip>())
+            {
+                if (clip != null && clip.length > 15f)
+                {
+                    string n = clip.name.ToLower();
+                    if (n.Contains("music") || n.Contains("bgm") || n.Contains("theme") || n.Contains("stage"))
+                    {
+                        bgmClip = clip;
+                        break;
+                    }
+                }
+            }
+        }
+
         if (bgmClip != null)
         {
             GameObject musicGo = new GameObject("StageMusicPlayer");
@@ -1127,47 +1221,78 @@ public class GameHUDController : MonoBehaviour
             sceneMusicSource.clip = bgmClip;
             sceneMusicSource.loop = true;
             sceneMusicSource.playOnAwake = false;
+            sceneMusicSource.ignoreListenerPause = true;
         }
     }
 
-    private void ApplyAudioVolumes()
+            private void ApplyAudioVolumes()
     {
         EnsureSceneMusic();
 
         float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
-        // Не пересчитываем всё, если ничего не менялось и это не пауза
-        if (Mathf.Approximately(soundVol, lastAppliedSoundVol) &&
-            Mathf.Approximately(musicVol, lastAppliedMusicVol) &&
-            !isPaused)
-            return;
-
         lastAppliedSoundVol = soundVol;
         lastAppliedMusicVol = musicVol;
 
         AudioListener.volume = 1f;
 
-        if (cachedAudioSources == null || cachedAudioSources.Length == 0)
-            RefreshAudioSourceCache();
-
-        foreach (AudioSource src in cachedAudioSources)
+        UnityEngine.Object[] liveSources = FindObjectsOfType(typeof(AudioSource), true);
+        for (int i = 0; i < liveSources.Length; i++)
         {
+            AudioSource src = liveSources[i] as AudioSource;
             if (src == null) continue;
-            bool isMusic = (src == sceneMusicSource) || IsMusicSource(src);
-            src.ignoreListenerPause = isMusic;
-            src.volume = isMusic ? musicVol : soundVol;
-            if (!isPaused) src.UnPause();
+
+            if (IsMusicSource(src))
+            {
+                src.ignoreListenerPause = true;
+                src.volume = musicVol;
+            }
+            else
+            {
+                src.volume = soundVol;
+            }
         }
 
         if (sceneMusicSource != null)
         {
+            sceneMusicSource.ignoreListenerPause = true;
+            sceneMusicSource.volume = musicVol;
             if (musicVol > 0.01f && !sceneMusicSource.isPlaying && sceneMusicSource.clip != null)
                 sceneMusicSource.Play();
             else if (musicVol <= 0.01f && sceneMusicSource.isPlaying)
                 sceneMusicSource.Stop();
         }
     }
+
+    private void SyncLiveOneShotAudio()
+    {
+        float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
+
+        UnityEngine.Object[] liveSources = FindObjectsOfType(typeof(AudioSource), false);
+        for (int i = 0; i < liveSources.Length; i++)
+        {
+            AudioSource src = liveSources[i] as AudioSource;
+            if (src == null) continue;
+
+            if (IsMusicSource(src))
+            {
+                src.ignoreListenerPause = true;
+                if (!Mathf.Approximately(src.volume, musicVol))
+                    src.volume = musicVol;
+            }
+            else
+            {
+                if (!Mathf.Approximately(src.volume, soundVol))
+                    src.volume = soundVol;
+            }
+        }
+    }
+
+
+
+
 
     // ------------------------------------------------------------------
     // Animation / Sprites

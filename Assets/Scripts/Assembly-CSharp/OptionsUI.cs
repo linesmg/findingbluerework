@@ -339,12 +339,31 @@ public class OptionsUI : MonoBehaviour
         target.localScale = Vector3.one;
     }
 
-    public void ResetAllProgress()
+        public void ResetAllProgress()
     {
         PlayerPrefs.SetInt("MaxUnlockedLevel", 1);
+        PlayerPrefs.SetInt("AllUnlocked", 0);
+        PlayerPrefs.SetInt("FinalBonusClaimed", 0);
+        PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", 1);
+        PreviewLabs.PlayerPrefs.SetInt("openall", 0);
+
         for (int i = 1; i <= 11; i++)
+        {
             PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 1);
+            PreviewLabs.PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 1);
+
+            for (int s = 1; s <= 6; s++)
+            {
+                PlayerPrefs.SetInt($"Level_{i - 1}Stage{s - 1}Stars", 0);
+                PlayerPrefs.SetInt($"Level_{i}_Stage_{s}_Stars", 0);
+            }
+        }
+
         PlayerPrefs.Save();
+        PreviewLabs.PlayerPrefs.Flush();
+
+        if (levelSelectUI == null)
+            levelSelectUI = FindObjectOfType<LevelSelectUI>(true);
 
         if (levelSelectUI != null)
             levelSelectUI.RefreshLevelLocks();
@@ -353,17 +372,28 @@ public class OptionsUI : MonoBehaviour
     public void UnlockAllProgress()
     {
         PlayerPrefs.SetInt("MaxUnlockedLevel", 11);
+        PreviewLabs.PlayerPrefs.SetInt("MaxUnlockedLevel", 11);
+
         for (int i = 1; i <= 11; i++)
+        {
             PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 6);
+            PreviewLabs.PlayerPrefs.SetInt($"Level_{i}_UnlockedStage", 6);
+        }
+
         PlayerPrefs.Save();
+        PreviewLabs.PlayerPrefs.Flush();
+
+        if (levelSelectUI == null)
+            levelSelectUI = FindObjectOfType<LevelSelectUI>(true);
 
         if (levelSelectUI != null)
             levelSelectUI.RefreshLevelLocks();
     }
 
+
     public void ChangeGold(int delta)
     {
-        const string saveUrl = "file.es?tag=gold&encrypt=true&password=enMoney"; 
+        const string saveUrl = "file.es?tag=gold&encrypt=true&password=enMoney";
         int currentGold = ES2.Exists(saveUrl) ? ES2.Load<int>(saveUrl) : 0;
         currentGold = Mathf.Max(0, currentGold + delta);
         ES2.Save(currentGold, saveUrl);
