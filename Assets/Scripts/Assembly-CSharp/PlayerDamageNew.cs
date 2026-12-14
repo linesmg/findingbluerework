@@ -133,7 +133,7 @@ public class PlayerDamageNew : MonoBehaviour
         AudioSource src = GetComponent<AudioSource>();
         if (src != null && painSound != null)
         {
-            src.PlayOneShot(painSound, src.volume > 0f ? 1f / src.volume : 1f);
+            src.PlayOneShot(painSound, 1f);
         }
 
         yield return new WaitForSeconds(painTime);

@@ -80,6 +80,7 @@ public class ShotGunScriptNEW : MonoBehaviour
     {
         get
         {
+            if (Mirror.NetworkClient.active) return true;
             try { return PreviewLabs.PlayerPrefs.GetInt("w2", 0) == 1; }
             catch { return false; }
         }
@@ -330,7 +331,8 @@ public class ShotGunScriptNEW : MonoBehaviour
         bool enemyHit = false;
         RaycastHit hit = default(RaycastHit);
 
-        if (Physics.Raycast(cam.transform.position, dirFromBarrel, out hit, range, layerMask.value))
+        int mask = Mirror.NetworkClient.active ? (layerMask.value | (1 << 0) | (1 << LayerMask.NameToLayer("Player"))) : layerMask.value;
+if (Physics.Raycast(cam.transform.position, dirFromBarrel, out hit, range, mask))
         {
             contact = hit.point + hit.normal * UnityEngine.Random.Range(0.012f, 0.032f);
             rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
@@ -355,7 +357,7 @@ public class ShotGunScriptNEW : MonoBehaviour
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
             }
-            else if (tag == "Enemy")
+            else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
                 enemyHit = true;
@@ -376,6 +378,18 @@ public class ShotGunScriptNEW : MonoBehaviour
             else start = muzzle.position;
         }
         StartCoroutine(SpawnBulletTracer(start, endPoint));
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
+{
+    int hitType = 0;
+    if (hit.collider != null)
+    {
+        bool isLiving = hit.transform.CompareTag("Enemy") || hit.transform.CompareTag("Player") || hit.collider.GetComponentInParent<NetworkPlayerSetup>() != null;
+        hitType = isLiving ? 2 : 1;
+    }
+    netSetup.CmdNotifyGunShot(cam.transform.position + dirFromBarrel * 0.7f, endPoint, hit.normal, hitType);
+}
+
 
         if (enemyHit && Blood != null)
         {

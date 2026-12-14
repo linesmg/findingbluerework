@@ -623,6 +623,18 @@ public class WeaponScriptNEW1 : MonoBehaviour
         }
 
         TracerRunner.Spawn(start, endPoint);
+                NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
+        {
+            int hitType = 0;
+            if (hit.collider != null)
+            {
+                bool isLiving = hit.transform.CompareTag("Enemy") || hit.transform.CompareTag("Player") || hit.collider.GetComponentInParent<NetworkPlayerSetup>() != null;
+                hitType = isLiving ? 2 : 1;
+            }
+            netSetup.CmdNotifyGunShot(position + direction * 0.7f, endPoint, hit.normal, hitType);
+        }
+
         ApplyRecoilKick();
 
         if (SoundEnabled) PlayAudioClip(soundFire, transform.position, 0.7f * SoundVolume);

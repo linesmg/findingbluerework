@@ -216,8 +216,8 @@ public class FlamerScript : MonoBehaviour
             for (int j = 0; j < cols.Length; j++)
             {
                 Collider col = cols[j];
-                if (col == null || col.transform.root == transform.root || col.CompareTag("Player"))
-                    continue;
+                if (col == null || col.transform.root == transform.root)
+    continue;
 
                 TryApplyBurnDamage(col.transform, col);
             }
@@ -227,7 +227,8 @@ public class FlamerScript : MonoBehaviour
     public void HandleParticleHit(GameObject other)
     {
         if (!selected || other == null) return;
-        if (other.transform.root == transform.root || other.CompareTag("Player")) return;
+       if (other.transform.root == transform.root) return;
+
 
         Collider col = other.GetComponent<Collider>();
         TryApplyBurnDamage(other.transform, col);
@@ -436,7 +437,14 @@ public class FlamerScript : MonoBehaviour
     }
 
     private void SetFlameActive(bool active)
+{
     {
+
+NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+if (netSetup != null && netSetup.isLocalPlayer)
+    netSetup.SetLocalFlamerActive(active);
+
+
         if (active)
         {
             EnsureRuntimeFlameParticles();
@@ -471,6 +479,7 @@ public class FlamerScript : MonoBehaviour
             sprayScript.ToggleActive(active);
         }
     }
+}
 
     public virtual void FireShotgun()
     {

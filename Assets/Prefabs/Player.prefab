@@ -28355,6 +28355,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1251749490976270098}
   - component: {fileID: 8893639633219549393}
+  - component: {fileID: 715993637446401729}
   m_Layer: 0
   m_Name: PlayerMiliWhite
   m_TagString: Untagged
@@ -28475,6 +28476,24 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!111 &715993637446401729
+Animation:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5580932402969732778}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Animation: {fileID: 7400000, guid: 26fe927b896f1d94bb7069a4dcf68f2c, type: 2}
+  m_Animations:
+  - {fileID: 7400000, guid: 26fe927b896f1d94bb7069a4dcf68f2c, type: 2}
+  - {fileID: 7400000, guid: 6e5799cedd2e686449ab07c25fe4f119, type: 2}
+  - {fileID: 7400000, guid: 906fa1de222600b40b6120685ddf4a44, type: 2}
+  m_WrapMode: 0
+  m_PlayAutomatically: 0
+  m_AnimatePhysics: 0
+  m_CullingType: 0
 --- !u!1 &5581560461001428732
 GameObject:
   m_ObjectHideFlags: 0
@@ -42739,8 +42758,15 @@ MonoBehaviour:
   - {fileID: 6491664904589907297}
   - {fileID: 1338482645157707332}
   - {fileID: 6644352441625639627}
+  netImpactDecalPrefab: {fileID: 1709254077376921, guid: a720df59f8891c94c9127e7219d3deb0,
+    type: 3}
+  netBloodHitPrefab: {fileID: 1709254077376921, guid: a720df59f8891c94c9127e7219d3deb0,
+    type: 3}
   syncedNickname: Player
   syncedTeam: 0
+  syncedFlamerFiring: 0
+  syncedLookPitch: 0
+  syncedCrouch: 0
 --- !u!1 &8261787113890212196
 GameObject:
   m_ObjectHideFlags: 0

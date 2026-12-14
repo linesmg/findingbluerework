@@ -59,6 +59,7 @@ public class GameHUDController : MonoBehaviour
     private int maxHp = DefaultMaxHp;
     private int currentHp = DefaultMaxHp;
     private bool isPaused;
+    public static bool IsMultiplayerPaused { get; private set; }
     private bool isGameOver;
     private bool winSequenceStarted;
     private MonoBehaviour playerScript;
@@ -179,6 +180,7 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        IsMultiplayerPaused = false;
     }
 
     private void Start()
@@ -231,12 +233,16 @@ public class GameHUDController : MonoBehaviour
             }
         }
 
+                if ((NetworkClient.active || NetworkServer.active) && restartButton != null)
+            restartButton.gameObject.SetActive(false);
+
         BoostMobileTouchTargets();
         RefreshAudioSourceCache();
         UpdateHealthFromScript();
         UpdateHealthUI();
         ApplyAudioVolumes();
     }
+
 
     private void UpdateMobileUIVisibility()
     {
@@ -345,7 +351,9 @@ public class GameHUDController : MonoBehaviour
             return;
         }
 
-        if (isGameOver || isPaused) return;
+        bool isMultiplayer = NetworkClient.active || NetworkServer.active;
+        if (isGameOver || (isPaused && !isMultiplayer)) return;
+
 
         if (NetworkClient.active && playerDamage == null && NetworkClient.localPlayer != null)
         {
@@ -1021,14 +1029,26 @@ public class GameHUDController : MonoBehaviour
     // Pause / Scene
     // ------------------------------------------------------------------
 
-    private void TogglePause()
+        private void TogglePause()
     {
         if (isGameOver) return;
 
+        bool isMultiplayer = NetworkClient.active || NetworkServer.active;
         isPaused = !isPaused;
-        Time.timeScale = isPaused ? 0f : 1f;
+        Time.timeScale = (!isMultiplayer && isPaused) ? 0f : 1f;
         AudioListener.pause = false;
         ApplyAudioVolumes();
+
+                IsMultiplayerPaused = isMultiplayer && isPaused;
+
+        if (isMultiplayer && NetworkClient.localPlayer != null)
+        {
+            GameObject localObj = NetworkClient.localPlayer.gameObject;
+            MouseLook[] looks = localObj.GetComponentsInChildren<MouseLook>(true);
+            for (int i = 0; i < looks.Length; i++)
+                if (looks[i] != null) looks[i].enabled = !isPaused;
+        }
+
 
         if (!isPaused)
             FlushDirtyPrefs();
@@ -1054,6 +1074,7 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
+
     private void PrepareForSceneLoad()
     {
         FlushDirtyPrefs();
@@ -1061,17 +1082,24 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
     }
 
-    private void RestartLevel()
+        private void RestartLevel()
     {
+        if (NetworkClient.active || NetworkServer.active) return;
         PrepareForSceneLoad();
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
-    private void GoToMainMenu()
+        private void GoToMainMenu()
     {
         PrepareForSceneLoad();
+        if (NetworkClient.active || NetworkServer.active)
+        {
+            MultiplayerMatchSpawner.LeaveMatchToMenu(MainMenuScene);
+            return;
+        }
         SceneManager.LoadScene(MainMenuScene);
     }
+
 
     private void GoToNextLevel()
     {
@@ -1271,7 +1299,7 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-        private void ApplyAudioVolumes()
+            private void ApplyAudioVolumes()
     {
         EnsureSceneMusic();
 
@@ -1279,24 +1307,6 @@ public class GameHUDController : MonoBehaviour
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
 
         AudioListener.volume = soundVol;
-
-        AudioSource[] liveSources = FindAll<AudioSource>(true);
-        for (int i = 0; i < liveSources.Length; i++)
-        {
-            AudioSource src = liveSources[i];
-            if (src == null) continue;
-
-            if (IsMusicSource(src))
-            {
-                src.ignoreListenerPause = true;
-                src.ignoreListenerVolume = true;
-                src.volume = musicVol;
-            }
-            else
-            {
-                src.volume = soundVol;
-            }
-        }
 
         if (sceneMusicSource != null)
         {
@@ -1309,6 +1319,7 @@ public class GameHUDController : MonoBehaviour
                 sceneMusicSource.Stop();
         }
     }
+
 
 
     private void SyncLiveOneShotAudio()

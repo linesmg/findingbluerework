@@ -87,6 +87,8 @@ namespace EpicTransport
 
         private void OnRemoteConnectionClosed(ref OnRemoteConnectionClosedInfo cb)
         {
+            try
+            {
             if (cb.SocketId.Value.SocketName == HostMigrationController.instance.socket.SocketName)
             {
                 Debug.Log("ignoring disconnect from HM socket.");
@@ -141,8 +143,11 @@ namespace EpicTransport
                 case ConnectionClosedReason.ConnectionIgnored:
                     TransportLogger.LogWarning($"Connection to {cb.RemoteUserId} failed: connection ignored.");
                     break;
+         }
             }
+            catch { }
         }
+
 
         internal bool SendData(ProductUserId peer, SocketId socket, ArraySegment<byte> data, int channel)
         {

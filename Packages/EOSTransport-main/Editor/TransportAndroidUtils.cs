@@ -1,13 +1,10 @@
 #if UNITY_ANDROID
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml;
 using UnityEditor;
 using UnityEditor.Android;
-using UnityEditor.Build;
 using UnityEngine;
 
 namespace EpicTransport.Editor
@@ -19,8 +16,7 @@ namespace EpicTransport.Editor
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             #region setting strings
-            string clientid = PlayerPrefs.GetString("EOSTransport Client ID");
-            if (string.IsNullOrEmpty(clientid)) throw new BuildFailedException("the EOS client id is null... somehow. like, HOW DID YOU MANAGE TO DO THIS? HOW TO FIX you may ask??? Just hit play and LET EOS LOG IN, THEN BUILD AGAIN.");
+            string clientid = "xyza7891xytzolwrzd5bsho1cxu3wp9s";
 
             string stringsfoldpath = Path.Combine(path, "src", "main", "res", "values");
             string stringspath = Path.Combine(stringsfoldpath, "strings.xml");
@@ -37,9 +33,6 @@ namespace EpicTransport.Editor
 
             XmlElement @new = xml.CreateElement("string");
             @new.SetAttribute("name", "eos_login_protocol_scheme");
-
-            //IMPORTANT: YOU MUST KEEP ToLower(), as EOS reqires the ID to be LOWER CASE. Read more in the link below.
-            //https://dev.epicgames.com/docs/epic-online-services/platforms/android#7-how-to-receive-login-callback
             @new.InnerText = $"eos.{clientid.ToLower()}";
 
             res.AppendChild(@new);
@@ -50,7 +43,6 @@ namespace EpicTransport.Editor
         [InitializeOnLoadMethod]
         private static void GenerateTemplate()
         {
-
             string template = Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle");
             if (!File.Exists(template))
             {
@@ -78,7 +70,6 @@ namespace EpicTransport.Editor
 
                                 File.WriteAllText(template, contents);
                             }
-                            else continue;
                         }
                     }
                     else Debug.LogWarning("cannot add eos-required main gradle template to project: jdk version not found.");

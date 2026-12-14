@@ -68,6 +68,7 @@ public class MultiplayerMenuUI : MonoBehaviour
     private string currentRoomCode = "";
     public static string LocalMatchNickname = "Player";
     public static int LocalMatchTeam = 0;
+    public static string ActiveLobbyId = "";
     private string currentEosLobbyId = "";
     private string currentHostNickname = "Host";
     private int currentMemberCount = 0;
@@ -79,6 +80,7 @@ public class MultiplayerMenuUI : MonoBehaviour
     private Coroutine rulesSpringCoroutine;
     private ulong memberStatusNotifyId;
     private float syncTimer = 0f;
+
     private void Start()
     {
         if (rulesPopup != null) rulesPopup.SetActive(false);
@@ -107,6 +109,13 @@ public class MultiplayerMenuUI : MonoBehaviour
         if (roomHeaderText != null) roomHeaderText.text = "";
         UpdateModeUI();
         UpdateLobbyUI();
+
+        if (MultiplayerMatchSpawner.ShowHostLeftMatchToast)
+        {
+            MultiplayerMatchSpawner.ShowHostLeftMatchToast = false;
+            if (TitleAutoShift.instance != null)
+                TitleAutoShift.instance.ShowCustomToast("Host ended the match!", "The host left the game, so the match was closed.");
+        }
     }
 
     private void OnEnable()
@@ -134,7 +143,6 @@ public class MultiplayerMenuUI : MonoBehaviour
         RefreshLobbyMembers();
         PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
         PlayerPrefs.SetInt("MP_MyTeam", myTeam);
-
     }
 
     private void OnMultiplayerBackClicked()
@@ -158,9 +166,6 @@ public class MultiplayerMenuUI : MonoBehaviour
 
     private void Update()
     {
-
-
-
         if (inLobby && !string.IsNullOrEmpty(currentEosLobbyId))
         {
             syncTimer += Time.unscaledDeltaTime;
@@ -170,7 +175,6 @@ public class MultiplayerMenuUI : MonoBehaviour
                 RefreshLobbyMembers();
                 LocalMatchTeam = myTeam;
                 LocalMatchNickname = GetPlayerNickname();
-
             }
         }
     }
@@ -228,12 +232,12 @@ public class MultiplayerMenuUI : MonoBehaviour
         }
     }
 
-private void OnCreateRoomClicked()
+    private void OnCreateRoomClicked()
     {
         if (inLobby || isBusyConnecting) return;
         if (!EOSManager.Initialized)
         {
-            if (roomHeaderText != null) roomHeaderText.text = "EOS connecting...";
+            if (roomHeaderText != null) roomHeaderText.text = "EOS: " + EOSManager.LastError;
             return;
         }
         EnsureValidNickname();
@@ -253,191 +257,184 @@ private void OnCreateRoomClicked()
         {
             isBusyConnecting = false;
             if (multiplayerPanel != null && !multiplayerPanel.activeInHierarchy)
-            {
-                if (info.ResultCode == Result.Success)
-                {
-                    var dOpt = new DestroyLobbyOptions { LobbyId = info.LobbyId, LocalUserId = EOSManager.LocalUserProductID };
-                    EOSManager.GetLobbyInterface().DestroyLobby(ref dOpt, null, (ref DestroyLobbyCallbackInfo cb) => { });
-                }
-                UpdateLobbyUI();
-                return;
-            }
-            if (info.ResultCode != Result.Success)
-            {
-                if (roomHeaderText != null) roomHeaderText.text = "Error: " + info.ResultCode;
-                UpdateLobbyUI();
-                return;
-            }
-            currentEosLobbyId = info.LobbyId;
-            currentRoomCode = generatedCode;
-            currentHostNickname = GetPlayerNickname();
-            isHost = true;
-            SyncLobbySettings();
-            SubscribeToLobbyUpdates();
-            if (NetworkManager.singleton != null) NetworkManager.singleton.StartHost();
-            EnterLobbyUI("CODE: " + currentRoomCode);
-            SyncMyMemberAttributes();
-            RefreshLobbyMembers();
-        });
-    }
-
-    private void SyncLobbySettings()
-    {
-        if (string.IsNullOrEmpty(currentEosLobbyId) || !isHost) return;
-        var modOptions = new UpdateLobbyModificationOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-        if (EOSManager.GetLobbyInterface().UpdateLobbyModification(ref modOptions, out LobbyModification modHandle) == Result.Success)
-        {
-            var codeAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "ROOM_CODE", Value = currentRoomCode }, Visibility = LobbyAttributeVisibility.Public };
-            var modeAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "MODE_PVP", Value = isPvpMode ? "1" : "0" }, Visibility = LobbyAttributeVisibility.Public };
-            var subAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "SUB_MODE", Value = currentSubModeIndex.ToString() }, Visibility = LobbyAttributeVisibility.Public };
-            modHandle.AddAttribute(ref codeAttr);
-            modHandle.AddAttribute(ref modeAttr);
-            modHandle.AddAttribute(ref subAttr);
-            var maxOpt = new LobbyModificationSetMaxMembersOptions { MaxMembers = GetMaxPlayersForCurrentMode() };
-            modHandle.SetMaxMembers(ref maxOpt);
-            var updateOptions = new UpdateLobbyOptions { LobbyModificationHandle = modHandle };
-            EOSManager.GetLobbyInterface().UpdateLobby(ref updateOptions, null, (ref UpdateLobbyCallbackInfo cb) => { modHandle.Release(); });
-        }
-    }
-
-    private void SyncMyMemberAttributes()
-    {
-        if (string.IsNullOrEmpty(currentEosLobbyId) || !EOSManager.Initialized) return;
-        var modOptions = new UpdateLobbyModificationOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-        if (EOSManager.GetLobbyInterface().UpdateLobbyModification(ref modOptions, out LobbyModification modHandle) == Result.Success)
-        {
-            var nickAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "NICK", Value = GetPlayerNickname() }, Visibility = LobbyAttributeVisibility.Public };
-            var teamAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "TEAM", Value = myTeam.ToString() }, Visibility = LobbyAttributeVisibility.Public };
-            var readyAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "READY", Value = isReady ? "1" : "0" }, Visibility = LobbyAttributeVisibility.Public };
-            modHandle.AddMemberAttribute(ref nickAttr);
-            modHandle.AddMemberAttribute(ref teamAttr);
-            modHandle.AddMemberAttribute(ref readyAttr);
-            var updateOptions = new UpdateLobbyOptions { LobbyModificationHandle = modHandle };
-            EOSManager.GetLobbyInterface().UpdateLobby(ref updateOptions, null, (ref UpdateLobbyCallbackInfo cb) => { modHandle.Release(); });
-        }
-    }
-
-    private void OnJoinCodeClicked()
-    {
-        if (inLobby || isBusyConnecting) return;
-        if (!EOSManager.Initialized)
-        {
-            if (roomHeaderText != null) roomHeaderText.text = "EOS connecting...";
-            return;
-        }
-        string code = roomCodeInput != null ? roomCodeInput.text.Trim() : "";
-        if (string.IsNullOrEmpty(code)) return;
-        EnsureValidNickname();
-        isBusyConnecting = true;
-        UpdateLobbyUI();
-        if (roomHeaderText != null) roomHeaderText.text = "Searching " + code + "...";
-        var searchOptions = new CreateLobbySearchOptions { MaxResults = 5 };
-        if (EOSManager.GetLobbyInterface().CreateLobbySearch(ref searchOptions, out LobbySearch searchHandle) != Result.Success)
-        {
-            isBusyConnecting = false;
-            UpdateLobbyUI();
-            return;
-        }
-        var paramOptions = new LobbySearchSetParameterOptions { Parameter = new AttributeData { Key = "ROOM_CODE", Value = code }, ComparisonOp = ComparisonOp.Equal };
-        searchHandle.SetParameter(ref paramOptions);
-        var findOptions = new LobbySearchFindOptions { LocalUserId = EOSManager.LocalUserProductID };
-        searchHandle.Find(ref findOptions, null, (ref LobbySearchFindCallbackInfo findInfo) =>
-        {
-            if (multiplayerPanel != null && !multiplayerPanel.activeInHierarchy)
-            {
-                isBusyConnecting = false;
-                searchHandle.Release();
-                return;
-            }
-            var countOptions = new LobbySearchGetSearchResultCountOptions();
-            if (findInfo.ResultCode != Result.Success || searchHandle.GetSearchResultCount(ref countOptions) == 0)
-            {
-                isBusyConnecting = false;
-                if (roomHeaderText != null) roomHeaderText.text = "Room not found!";
-                UpdateLobbyUI();
-                searchHandle.Release();
-                return;
-            }
-            var copyOptions = new LobbySearchCopySearchResultByIndexOptions { LobbyIndex = 0 };
-            if (searchHandle.CopySearchResultByIndex(ref copyOptions, out LobbyDetails details) == Result.Success)
-            {
-                var infoOptions = new LobbyDetailsCopyInfoOptions();
-                details.CopyInfo(ref infoOptions, out LobbyDetailsInfo? lobbyInfo);
-                string foundLobbyId = lobbyInfo != null ? lobbyInfo.Value.LobbyId : "";
-                details.Release();
-                if (!string.IsNullOrEmpty(foundLobbyId)) JoinEosLobbyById(foundLobbyId, code);
-                else { isBusyConnecting = false; UpdateLobbyUI(); }
-            }
-            else { isBusyConnecting = false; UpdateLobbyUI(); }
-            searchHandle.Release();
-        });
-    }
-
-        private void JoinEosLobbyById(string lobbyId, string code)
-    {
-        var joinOptions = new JoinLobbyByIdOptions { LobbyId = lobbyId, LocalUserId = EOSManager.LocalUserProductID, PresenceEnabled = false };
-        EOSManager.GetLobbyInterface().JoinLobbyById(ref joinOptions, null, (ref JoinLobbyByIdCallbackInfo info) =>
-        {
-            isBusyConnecting = false;
-            if (multiplayerPanel != null && !multiplayerPanel.activeInHierarchy)
-            {
-                if (info.ResultCode == Result.Success)
-                {
-                    var lOpt = new LeaveLobbyOptions { LobbyId = info.LobbyId, LocalUserId = EOSManager.LocalUserProductID };
-                    EOSManager.GetLobbyInterface().LeaveLobby(ref lOpt, null, (ref LeaveLobbyCallbackInfo cb) => { });
-                }
-                return;
-            }
-            if (info.ResultCode != Result.Success)
-            {
-                if (roomHeaderText != null) roomHeaderText.text = "Join failed: " + info.ResultCode;
-                UpdateLobbyUI();
-                return;
-            }
-            currentEosLobbyId = info.LobbyId;
-            currentRoomCode = code;
-            isHost = false;
-            SubscribeToLobbyUpdates();
-
-            int autoTeam = 0;
-            var copyOptions = new CopyLobbyDetailsHandleOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-            if (EOSManager.GetLobbyInterface().CopyLobbyDetailsHandle(ref copyOptions, out LobbyDetails details) == Result.Success)
-            {
-                var ownerOptions = new LobbyDetailsGetLobbyOwnerOptions();
-                ProductUserId ownerId = details.GetLobbyOwner(ref ownerOptions);
-
-                int blueCount = 0;
-                int redCount = 0;
-                var countOpt = new LobbyDetailsGetMemberCountOptions();
-                uint mCount = details.GetMemberCount(ref countOpt);
-                for (uint i = 0; i < mCount; i++)
-                {
-                    var idxOpt = new LobbyDetailsGetMemberByIndexOptions { MemberIndex = i };
-                    ProductUserId mId = details.GetMemberByIndex(ref idxOpt);
-                    if (mId == EOSManager.LocalUserProductID) continue;
-                    string tStr = GetMemberAttr(details, mId, "TEAM", "0");
-                    if (tStr == "1") redCount++;
-                    else blueCount++;
-                }
-                if (redCount < blueCount) autoTeam = 1;
-
-                details.Release();
-                if (ownerId != null && NetworkManager.singleton != null)
-                {
-                    NetworkManager.singleton.networkAddress = ownerId.ToString();
-                    NetworkManager.singleton.StartClient();
-                }
-            }
-
-            EnterLobbyUI("CODE: " + currentRoomCode);
-            myTeam = autoTeam;
-            PlayerPrefs.SetInt("MP_MyTeam", myTeam);
-            UpdateLobbyUI();
-            SyncMyMemberAttributes();
-            RefreshLobbyMembers();
-        });
-    }
-
+{
+if (info.ResultCode == Result.Success)
+{
+var dOpt = new DestroyLobbyOptions { LobbyId = info.LobbyId, LocalUserId = EOSManager.LocalUserProductID };
+EOSManager.GetLobbyInterface().DestroyLobby(ref dOpt, null, (ref DestroyLobbyCallbackInfo cb) => { });
+}
+UpdateLobbyUI();
+return;
+}
+if (info.ResultCode != Result.Success)
+{
+if (roomHeaderText != null) roomHeaderText.text = "Error: " + info.ResultCode;
+UpdateLobbyUI();
+return;
+}
+currentEosLobbyId = info.LobbyId;
+ActiveLobbyId = currentEosLobbyId;
+currentRoomCode = generatedCode;
+currentHostNickname = GetPlayerNickname();
+isHost = true;
+SyncLobbySettings();
+SubscribeToLobbyUpdates();
+if (NetworkManager.singleton != null) NetworkManager.singleton.StartHost();
+EnterLobbyUI("CODE: " + currentRoomCode);
+SyncMyMemberAttributes();
+RefreshLobbyMembers();
+});
+}
+private void SyncLobbySettings()
+{
+if (string.IsNullOrEmpty(currentEosLobbyId) || !isHost) return;
+var modOptions = new UpdateLobbyModificationOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+if (EOSManager.GetLobbyInterface().UpdateLobbyModification(ref modOptions, out LobbyModification modHandle) == Result.Success)
+{
+var codeAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "ROOM_CODE", Value = currentRoomCode }, Visibility = LobbyAttributeVisibility.Public };
+var modeAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "MODE_PVP", Value = isPvpMode ? "1" : "0" }, Visibility = LobbyAttributeVisibility.Public };
+var subAttr = new LobbyModificationAddAttributeOptions { Attribute = new AttributeData { Key = "SUB_MODE", Value = currentSubModeIndex.ToString() }, Visibility = LobbyAttributeVisibility.Public };
+modHandle.AddAttribute(ref codeAttr);
+modHandle.AddAttribute(ref modeAttr);
+modHandle.AddAttribute(ref subAttr);
+var maxOpt = new LobbyModificationSetMaxMembersOptions { MaxMembers = GetMaxPlayersForCurrentMode() };
+modHandle.SetMaxMembers(ref maxOpt);
+var updateOptions = new UpdateLobbyOptions { LobbyModificationHandle = modHandle };
+EOSManager.GetLobbyInterface().UpdateLobby(ref updateOptions, null, (ref UpdateLobbyCallbackInfo cb) => { modHandle.Release(); });
+}
+}
+private void SyncMyMemberAttributes()
+{
+if (string.IsNullOrEmpty(currentEosLobbyId) || !EOSManager.Initialized) return;
+var modOptions = new UpdateLobbyModificationOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+if (EOSManager.GetLobbyInterface().UpdateLobbyModification(ref modOptions, out LobbyModification modHandle) == Result.Success)
+{
+var nickAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "NICK", Value = GetPlayerNickname() }, Visibility = LobbyAttributeVisibility.Public };
+var teamAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "TEAM", Value = myTeam.ToString() }, Visibility = LobbyAttributeVisibility.Public };
+var readyAttr = new LobbyModificationAddMemberAttributeOptions { Attribute = new AttributeData { Key = "READY", Value = isReady ? "1" : "0" }, Visibility = LobbyAttributeVisibility.Public };
+modHandle.AddMemberAttribute(ref nickAttr);
+modHandle.AddMemberAttribute(ref teamAttr);
+modHandle.AddMemberAttribute(ref readyAttr);
+var updateOptions = new UpdateLobbyOptions { LobbyModificationHandle = modHandle };
+EOSManager.GetLobbyInterface().UpdateLobby(ref updateOptions, null, (ref UpdateLobbyCallbackInfo cb) => { modHandle.Release(); });
+}
+}
+private void OnJoinCodeClicked()
+{
+if (inLobby || isBusyConnecting) return;
+if (!EOSManager.Initialized)
+{
+if (roomHeaderText != null) roomHeaderText.text = "EOS: " + EOSManager.LastError;
+return;
+}
+string code = roomCodeInput != null ? roomCodeInput.text.Trim() : "";
+if (string.IsNullOrEmpty(code)) return;
+EnsureValidNickname();
+isBusyConnecting = true;
+UpdateLobbyUI();
+if (roomHeaderText != null) roomHeaderText.text = "Searching " + code + "...";
+var searchOptions = new CreateLobbySearchOptions { MaxResults = 5 };
+if (EOSManager.GetLobbyInterface().CreateLobbySearch(ref searchOptions, out LobbySearch searchHandle) != Result.Success)
+{
+isBusyConnecting = false;
+UpdateLobbyUI();
+return;
+}
+var paramOptions = new LobbySearchSetParameterOptions { Parameter = new AttributeData { Key = "ROOM_CODE", Value = code }, ComparisonOp = ComparisonOp.Equal };
+searchHandle.SetParameter(ref paramOptions);
+var findOptions = new LobbySearchFindOptions { LocalUserId = EOSManager.LocalUserProductID };
+searchHandle.Find(ref findOptions, null, (ref LobbySearchFindCallbackInfo findInfo) =>
+{
+if (multiplayerPanel != null && !multiplayerPanel.activeInHierarchy)
+{
+isBusyConnecting = false;
+searchHandle.Release();
+return;
+}
+var countOptions = new LobbySearchGetSearchResultCountOptions();
+if (findInfo.ResultCode != Result.Success || searchHandle.GetSearchResultCount(ref countOptions) == 0)
+{
+isBusyConnecting = false;
+if (roomHeaderText != null) roomHeaderText.text = "Room not found!";
+UpdateLobbyUI();
+searchHandle.Release();
+return;
+}
+var copyOptions = new LobbySearchCopySearchResultByIndexOptions { LobbyIndex = 0 };
+if (searchHandle.CopySearchResultByIndex(ref copyOptions, out LobbyDetails details) == Result.Success)
+{
+var infoOptions = new LobbyDetailsCopyInfoOptions();
+details.CopyInfo(ref infoOptions, out LobbyDetailsInfo? lobbyInfo);
+string foundLobbyId = lobbyInfo != null ? lobbyInfo.Value.LobbyId : "";
+details.Release();
+if (!string.IsNullOrEmpty(foundLobbyId)) JoinEosLobbyById(foundLobbyId, code);
+else { isBusyConnecting = false; UpdateLobbyUI(); }
+}
+else { isBusyConnecting = false; UpdateLobbyUI(); }
+searchHandle.Release();
+});
+}
+private void JoinEosLobbyById(string lobbyId, string code)
+{
+var joinOptions = new JoinLobbyByIdOptions { LobbyId = lobbyId, LocalUserId = EOSManager.LocalUserProductID, PresenceEnabled = false };
+EOSManager.GetLobbyInterface().JoinLobbyById(ref joinOptions, null, (ref JoinLobbyByIdCallbackInfo info) =>
+{
+isBusyConnecting = false;
+if (multiplayerPanel != null && !multiplayerPanel.activeInHierarchy)
+{
+if (info.ResultCode == Result.Success)
+{
+var lOpt = new LeaveLobbyOptions { LobbyId = info.LobbyId, LocalUserId = EOSManager.LocalUserProductID };
+EOSManager.GetLobbyInterface().LeaveLobby(ref lOpt, null, (ref LeaveLobbyCallbackInfo cb) => { });
+}
+return;
+}
+if (info.ResultCode != Result.Success)
+{
+if (roomHeaderText != null) roomHeaderText.text = "Join failed: " + info.ResultCode;
+UpdateLobbyUI();
+return;
+}
+currentEosLobbyId = info.LobbyId;
+ActiveLobbyId = currentEosLobbyId;
+currentRoomCode = code;
+isHost = false;
+SubscribeToLobbyUpdates();
+int autoTeam = 0;
+var copyOptions = new CopyLobbyDetailsHandleOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+if (EOSManager.GetLobbyInterface().CopyLobbyDetailsHandle(ref copyOptions, out LobbyDetails details) == Result.Success)
+{
+var ownerOptions = new LobbyDetailsGetLobbyOwnerOptions();
+ProductUserId ownerId = details.GetLobbyOwner(ref ownerOptions);
+int blueCount = 0;
+int redCount = 0;
+var countOpt = new LobbyDetailsGetMemberCountOptions();
+uint mCount = details.GetMemberCount(ref countOpt);
+for (uint i = 0; i < mCount; i++)
+{
+var idxOpt = new LobbyDetailsGetMemberByIndexOptions { MemberIndex = i };
+ProductUserId mId = details.GetMemberByIndex(ref idxOpt);
+if (mId == EOSManager.LocalUserProductID) continue;
+string tStr = GetMemberAttr(details, mId, "TEAM", "0");
+if (tStr == "1") redCount++;
+else blueCount++;
+}
+if (redCount < blueCount) autoTeam = 1;
+details.Release();
+if (ownerId != null && NetworkManager.singleton != null)
+{
+NetworkManager.singleton.networkAddress = ownerId.ToString();
+NetworkManager.singleton.StartClient();
+}
+}
+EnterLobbyUI("CODE: " + currentRoomCode);
+myTeam = autoTeam;
+PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+UpdateLobbyUI();
+SyncMyMemberAttributes();
+RefreshLobbyMembers();
+});
+}
 private void SubscribeToLobbyUpdates()
 {
 var notifyOptions = new AddNotifyLobbyMemberStatusReceivedOptions();
@@ -447,270 +444,245 @@ if (info.LobbyId == currentEosLobbyId) RefreshLobbyMembers();
 });
 }
 private string GetLobbyAttr(LobbyDetails details, string key, string fallback)
-    {
-        var opt = new LobbyDetailsCopyAttributeByKeyOptions { AttrKey = key };
-        if (details.CopyAttributeByKey(ref opt, out Epic.OnlineServices.Lobby.Attribute? attr) == Result.Success && attr != null)
-            return attr.Value.Data.Value.Value.AsUtf8;
-        return fallback;
-    }
-
-    private string GetMemberAttr(LobbyDetails details, ProductUserId memberId, string key, string fallback)
-    {
-        var opt = new LobbyDetailsCopyMemberAttributeByKeyOptions { TargetUserId = memberId, AttrKey = key };
-        if (details.CopyMemberAttributeByKey(ref opt, out Epic.OnlineServices.Lobby.Attribute? attr) == Result.Success && attr != null)
-            return attr.Value.Data.Value.Value.AsUtf8;
-        return fallback;
-    }
-
-    private void RefreshLobbyMembers()
-    {
-        if (string.IsNullOrEmpty(currentEosLobbyId) || playerSlotObjects == null) return;
-        var copyOptions = new CopyLobbyDetailsHandleOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-        if (EOSManager.GetLobbyInterface().CopyLobbyDetailsHandle(ref copyOptions, out LobbyDetails details) != Result.Success)
-        {
-            ForceExitDisconnectedLobby("Host closed the room");
-            return;
-        }
-        var memberCountOptions = new LobbyDetailsGetMemberCountOptions();
-        uint memberCount = details.GetMemberCount(ref memberCountOptions);
-        currentMemberCount = (int)memberCount;
-        if (memberCount == 0)
-        {
-            details.Release();
-            ForceExitDisconnectedLobby("Host closed the room");
-            return;
-        }
-        var ownerOptions = new LobbyDetailsGetLobbyOwnerOptions();
-        ProductUserId ownerId = details.GetLobbyOwner(ref ownerOptions);
-
-        // Проверка миграции хоста при вылете старого лидера
-        if (!isHost && ownerId == EOSManager.LocalUserProductID)
-        {
-            isHost = true;
-            currentHostNickname = GetPlayerNickname();
-            if (NetworkManager.singleton != null)
-            {
-                if (NetworkClient.isConnected) NetworkManager.singleton.StopClient();
-                NetworkManager.singleton.StartHost();
-            }
-            SyncLobbySettings();
-            UpdateLobbyUI();
-            if (TitleAutoShift.instance != null)
-                TitleAutoShift.instance.ShowLeaderMigratedToast();
-        }
-
-        if (!isHost)
-        {
-            bool hostPvp = GetLobbyAttr(details, "MODE_PVP", "1") == "1";
-            int hostSub = 0;
-            int.TryParse(GetLobbyAttr(details, "SUB_MODE", "0"), out hostSub);
-            if (isPvpMode != hostPvp || currentSubModeIndex != hostSub)
-            {
-                isPvpMode = hostPvp;
-                currentSubModeIndex = hostSub;
-                UpdateModeUI();
-                UpdateLobbyUI();
-            }
-        }
-        HideAllSlots();
-        bool allReady = true;
-        int blueCount = 0;
-        int redCount = 0;
-        for (int i = 0; i < playerSlotObjects.Length; i++)
-        {
-            if (i >= memberCount || playerSlotObjects[i] == null) continue;
-            var memberIndexOptions = new LobbyDetailsGetMemberByIndexOptions { MemberIndex = (uint)i };
-            ProductUserId memberId = details.GetMemberByIndex(ref memberIndexOptions);
-            bool isMe = memberId == EOSManager.LocalUserProductID;
-            bool isSlotOwner = memberId == ownerId;
-            string rawNick = isMe ? GetPlayerNickname() : GetMemberAttr(details, memberId, "NICK", "Player_" + (i + 1));
-            if (isSlotOwner) currentHostNickname = rawNick;
-            string teamStr = isMe ? myTeam.ToString() : GetMemberAttr(details, memberId, "TEAM", "0");
-            string readyStr = isMe ? (isReady ? "1" : "0") : GetMemberAttr(details, memberId, "READY", "0");
-            int teamVal = teamStr == "1" ? 1 : 0;
-            if (teamVal == 0) blueCount++;
-            else redCount++;
-            bool memberReady = readyStr == "1";
-            if (!memberReady) allReady = false;
-            playerSlotObjects[i].SetActive(true);
-            if (slotNameTexts != null && i < slotNameTexts.Length && slotNameTexts[i] != null)
-                slotNameTexts[i].text = isSlotOwner ? rawNick + " <color=#FACC15>[HOST]</color>" : rawNick;
-            UpdateSlotTeam(i, teamVal);
-            UpdateSlotStatus(i, memberReady ? "READY" : "Waiting");
-        }
-        if (startMatchBtn != null && inLobby && isHost)
-        {
-            bool canStart = isPvpMode ? (memberCount >= 2 && blueCount > 0 && redCount > 0) : (memberCount >= 1);
-            startMatchBtn.interactable = allReady && canStart;
-        }
-        details.Release();
-    }
-
-        private void ForceExitDisconnectedLobby(string reason)
-    {
-        string savedHost = currentHostNickname;
-        string savedCode = currentRoomCode;
-
-        if (!string.IsNullOrEmpty(currentEosLobbyId) && EOSManager.Initialized)
-            EOSManager.GetLobbyInterface().RemoveNotifyLobbyMemberStatusReceived(memberStatusNotifyId);
-        if (NetworkManager.singleton != null && NetworkClient.isConnected)
-            NetworkManager.singleton.StopClient();
-        inLobby = false;
-        isHost = false;
-        isReady = false;
-        isBusyConnecting = false;
-        currentMemberCount = 0;
-        currentRoomCode = "";
-        currentEosLobbyId = "";
-        if (roomHeaderText != null) roomHeaderText.text = reason;
-        HideAllSlots();
-        UpdateLobbyUI();
-
-        if (!string.IsNullOrEmpty(savedCode) && TitleAutoShift.instance != null)
-            TitleAutoShift.instance.ShowLobbyDisbandedToast(savedHost, savedCode);
-    }
-
-
-    private void OnHostIpClicked()
-    {
-        if (inLobby || isBusyConnecting) return;
-        EnsureValidNickname();
-        string ip = GetLocalIPv4();
-        currentRoomCode = ip;
-        currentHostNickname = GetPlayerNickname();
-        isHost = true;
-        if (NetworkManager.singleton != null) NetworkManager.singleton.StartHost();
-        EnterLobbyUI("LAN IP: " + ip);
-        ShowLocalSoloSlot();
-    }
-
-    private void OnJoinIpClicked()
-    {
-        if (inLobby || isBusyConnecting) return;
-        string ip = ipAddressInput != null ? ipAddressInput.text.Trim() : "";
-        if (string.IsNullOrEmpty(ip)) return;
-        EnsureValidNickname();
-        currentRoomCode = ip;
-        currentHostNickname = ip;
-        isHost = false;
-        if (NetworkManager.singleton != null)
-        {
-            NetworkManager.singleton.networkAddress = ip;
-            NetworkManager.singleton.StartClient();
-        }
-        EnterLobbyUI("JOINED IP: " + currentRoomCode);
-        ShowLocalSoloSlot();
-    }
-
-    private void EnterLobbyUI(string header)
-    {
-        inLobby = true;
-        isReady = false;
-        myTeam = 0;
-        if (roomHeaderText != null) roomHeaderText.text = header;
-        UpdateLobbyUI();
-        PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
-        PlayerPrefs.SetInt("MP_MyTeam", myTeam);
-
-    }
-
-    private void ShowLocalSoloSlot()
-    {
-        HideAllSlots();
-        if (playerSlotObjects != null && playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
-        {
-            playerSlotObjects[0].SetActive(true);
-            if (slotNameTexts != null && slotNameTexts.Length > 0 && slotNameTexts[0] != null)
-                slotNameTexts[0].text = isHost ? GetPlayerNickname() + " <color=#FACC15>[HOST]</color>" : GetPlayerNickname();
-            UpdateSlotTeam(0, myTeam);
-            UpdateSlotStatus(0, "Waiting");
-        }
-    }
-
-    private void HideAllSlots()
-    {
-        if (playerSlotObjects == null) return;
-        for (int i = 0; i < playerSlotObjects.Length; i++)
-            if (playerSlotObjects[i] != null) playerSlotObjects[i].SetActive(false);
-    }
-
-    private string GetPlayerNickname()
-    {
-        string nick = nicknameInput != null ? nicknameInput.text.Trim() : "";
-        if (nick.Length > 10) nick = nick.Substring(0, 10);
-        return string.IsNullOrEmpty(nick) ? "Player" : nick;
-    }
-
-    private void OnCopyCodeClicked()
-    {
-        if (!string.IsNullOrEmpty(currentRoomCode)) GUIUtility.systemCopyBuffer = currentRoomCode;
-    }
-
-    private void OnSwitchTeamClicked()
-    {
-        if (!inLobby || !isPvpMode || isReady) return;
-        myTeam = myTeam == 0 ? 1 : 0;
-        SyncMyMemberAttributes();
-        RefreshLobbyMembers();
-        PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
-        PlayerPrefs.SetInt("MP_MyTeam", myTeam);
-
-    }
-
-    private void OnReadyClicked()
-    {
-        if (!inLobby) return;
-        isReady = !isReady;
-        UpdateLobbyUI();
-        SyncMyMemberAttributes();
-        RefreshLobbyMembers();
-    }
-
-        private void OnStartMatchClicked()
-    {
-        if (!isHost || !isReady) return;
-        LocalMatchNickname = GetPlayerNickname();
-        LocalMatchTeam = myTeam;
-
-        if (NetworkManager.singleton != null)
-        {
-            string targetScene = isPvpMode ? "sPvPArena" : ("s" + (currentSubModeIndex + 1) + "1");
-            NetworkManager.singleton.ServerChangeScene(targetScene);
-        }
-    }
-
-
-
-    private void OnLeaveRoomClicked()
-    {
-        if (!string.IsNullOrEmpty(currentEosLobbyId) && EOSManager.Initialized)
-        {
-            EOSManager.GetLobbyInterface().RemoveNotifyLobbyMemberStatusReceived(memberStatusNotifyId);
-            if (isHost)
-            {
-                var destroyOpt = new DestroyLobbyOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-                EOSManager.GetLobbyInterface().DestroyLobby(ref destroyOpt, null, (ref DestroyLobbyCallbackInfo cb) => { });
-            }
-            else
-            {
-                var leaveOpt = new LeaveLobbyOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
-                EOSManager.GetLobbyInterface().LeaveLobby(ref leaveOpt, null, (ref LeaveLobbyCallbackInfo cb) => { });
-            }
-        }
-        if (NetworkManager.singleton != null)
-        {
-            if (NetworkServer.active && NetworkClient.isConnected) NetworkManager.singleton.StopHost();
-            else if (NetworkClient.isConnected) NetworkManager.singleton.StopClient();
-        }
-        inLobby = false;
-        isHost = false;
-        isBusyConnecting = false;
-        currentMemberCount = 0;
-        currentRoomCode = "";
-        currentEosLobbyId = "";
-        isReady = false;
-        myTeam = 0;
-        if (roomHeaderText != null) roomHeaderText.text = "";
+{
+var opt = new LobbyDetailsCopyAttributeByKeyOptions { AttrKey = key };
+if (details.CopyAttributeByKey(ref opt, out Epic.OnlineServices.Lobby.Attribute? attr) == Result.Success && attr != null)
+return attr.Value.Data.Value.Value.AsUtf8;
+return fallback;
+}
+private string GetMemberAttr(LobbyDetails details, ProductUserId memberId, string key, string fallback)
+{
+var opt = new LobbyDetailsCopyMemberAttributeByKeyOptions { TargetUserId = memberId, AttrKey = key };
+if (details.CopyMemberAttributeByKey(ref opt, out Epic.OnlineServices.Lobby.Attribute? attr) == Result.Success && attr != null)
+return attr.Value.Data.Value.Value.AsUtf8;
+return fallback;
+}
+private void RefreshLobbyMembers()
+{
+if (string.IsNullOrEmpty(currentEosLobbyId) || playerSlotObjects == null) return;
+var copyOptions = new CopyLobbyDetailsHandleOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+if (EOSManager.GetLobbyInterface().CopyLobbyDetailsHandle(ref copyOptions, out LobbyDetails details) != Result.Success)
+{
+ForceExitDisconnectedLobby("Host closed the room");
+return;
+}
+var memberCountOptions = new LobbyDetailsGetMemberCountOptions();
+uint memberCount = details.GetMemberCount(ref memberCountOptions);
+currentMemberCount = (int)memberCount;
+if (memberCount == 0)
+{
+details.Release();
+ForceExitDisconnectedLobby("Host closed the room");
+return;
+}
+var ownerOptions = new LobbyDetailsGetLobbyOwnerOptions();
+ProductUserId ownerId = details.GetLobbyOwner(ref ownerOptions);
+if (!isHost && ownerId == EOSManager.LocalUserProductID)
+{
+isHost = true;
+currentHostNickname = GetPlayerNickname();
+if (NetworkManager.singleton != null)
+{
+if (NetworkClient.isConnected) NetworkManager.singleton.StopClient();
+NetworkManager.singleton.StartHost();
+}
+SyncLobbySettings();
+UpdateLobbyUI();
+if (TitleAutoShift.instance != null)
+TitleAutoShift.instance.ShowLeaderMigratedToast();
+}
+if (!isHost)
+{
+bool hostPvp = GetLobbyAttr(details, "MODE_PVP", "1") == "1";
+int hostSub = 0;
+int.TryParse(GetLobbyAttr(details, "SUB_MODE", "0"), out hostSub);
+if (isPvpMode != hostPvp || currentSubModeIndex != hostSub)
+{
+isPvpMode = hostPvp;
+currentSubModeIndex = hostSub;
+UpdateModeUI();
+UpdateLobbyUI();
+}
+}
+HideAllSlots();
+bool allReady = true;
+int blueCount = 0;
+int redCount = 0;
+for (int i = 0; i < playerSlotObjects.Length; i++)
+{
+if (i >= memberCount || playerSlotObjects[i] == null) continue;
+var memberIndexOptions = new LobbyDetailsGetMemberByIndexOptions { MemberIndex = (uint)i };
+ProductUserId memberId = details.GetMemberByIndex(ref memberIndexOptions);
+bool isMe = memberId == EOSManager.LocalUserProductID;
+bool isSlotOwner = memberId == ownerId;
+string rawNick = isMe ? GetPlayerNickname() : GetMemberAttr(details, memberId, "NICK", "Player_" + (i + 1));
+if (isSlotOwner) currentHostNickname = rawNick;
+string teamStr = isMe ? myTeam.ToString() : GetMemberAttr(details, memberId, "TEAM", "0");
+string readyStr = isMe ? (isReady ? "1" : "0") : GetMemberAttr(details, memberId, "READY", "0");
+int teamVal = teamStr == "1" ? 1 : 0;
+if (teamVal == 0) blueCount++;
+else redCount++;
+bool memberReady = readyStr == "1";
+if (!memberReady) allReady = false;
+playerSlotObjects[i].SetActive(true);
+if (slotNameTexts != null && i < slotNameTexts.Length && slotNameTexts[i] != null)
+slotNameTexts[i].text = isSlotOwner ? rawNick + " <color=#FACC15>[HOST]" : rawNick;
+UpdateSlotTeam(i, teamVal);
+UpdateSlotStatus(i, memberReady ? "READY" : "Waiting");
+}
+if (startMatchBtn != null && inLobby && isHost)
+{
+bool canStart = isPvpMode ? (memberCount >= 2 && blueCount > 0 && redCount > 0) : (memberCount >= 1);
+startMatchBtn.interactable = allReady && canStart;
+}
+details.Release();
+}
+private void ForceExitDisconnectedLobby(string reason)
+{
+string savedHost = currentHostNickname;
+string savedCode = currentRoomCode;
+if (!string.IsNullOrEmpty(currentEosLobbyId) && EOSManager.Initialized)
+EOSManager.GetLobbyInterface().RemoveNotifyLobbyMemberStatusReceived(memberStatusNotifyId);
+if (NetworkManager.singleton != null && NetworkClient.isConnected)
+NetworkManager.singleton.StopClient();
+inLobby = false;
+isHost = false;
+isReady = false;
+isBusyConnecting = false;
+currentMemberCount = 0;
+currentRoomCode = "";
+currentEosLobbyId = "";
+if (roomHeaderText != null) roomHeaderText.text = reason;
+HideAllSlots();
+UpdateLobbyUI();
+if (!string.IsNullOrEmpty(savedCode) && TitleAutoShift.instance != null)
+TitleAutoShift.instance.ShowLobbyDisbandedToast(savedHost, savedCode);
+}
+private void OnHostIpClicked()
+{
+if (inLobby || isBusyConnecting) return;
+EnsureValidNickname();
+string ip = GetLocalIPv4();
+currentRoomCode = ip;
+currentHostNickname = GetPlayerNickname();
+isHost = true;
+if (NetworkManager.singleton != null) NetworkManager.singleton.StartHost();
+EnterLobbyUI("LAN IP: " + ip);
+ShowLocalSoloSlot();
+}
+private void OnJoinIpClicked()
+{
+if (inLobby || isBusyConnecting) return;
+string ip = ipAddressInput != null ? ipAddressInput.text.Trim() : "";
+if (string.IsNullOrEmpty(ip)) return;
+EnsureValidNickname();
+currentRoomCode = ip;
+currentHostNickname = ip;
+isHost = false;
+if (NetworkManager.singleton != null)
+{
+NetworkManager.singleton.networkAddress = ip;
+NetworkManager.singleton.StartClient();
+}
+EnterLobbyUI("JOINED IP: " + currentRoomCode);
+ShowLocalSoloSlot();
+}
+private void EnterLobbyUI(string header)
+{
+inLobby = true;
+isReady = false;
+myTeam = 0;
+if (roomHeaderText != null) roomHeaderText.text = header;
+UpdateLobbyUI();
+PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
+PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+}
+private void ShowLocalSoloSlot()
+{
+HideAllSlots();
+if (playerSlotObjects != null && playerSlotObjects.Length > 0 && playerSlotObjects[0] != null)
+{
+playerSlotObjects[0].SetActive(true);
+if (slotNameTexts != null && slotNameTexts.Length > 0 && slotNameTexts[0] != null)
+slotNameTexts[0].text = isHost ? GetPlayerNickname() + " <color=#FACC15>[HOST]" : GetPlayerNickname();
+UpdateSlotTeam(0, myTeam);
+UpdateSlotStatus(0, "Waiting");
+}
+}
+private void HideAllSlots()
+{
+if (playerSlotObjects == null) return;
+for (int i = 0; i < playerSlotObjects.Length; i++)
+if (playerSlotObjects[i] != null) playerSlotObjects[i].SetActive(false);
+}
+private string GetPlayerNickname()
+{
+string nick = nicknameInput != null ? nicknameInput.text.Trim() : "";
+if (nick.Length > 10) nick = nick.Substring(0, 10);
+return string.IsNullOrEmpty(nick) ? "Player" : nick;
+}
+private void OnCopyCodeClicked()
+{
+if (!string.IsNullOrEmpty(currentRoomCode)) GUIUtility.systemCopyBuffer = currentRoomCode;
+}
+private void OnSwitchTeamClicked()
+{
+if (!inLobby || !isPvpMode || isReady) return;
+myTeam = myTeam == 0 ? 1 : 0;
+SyncMyMemberAttributes();
+RefreshLobbyMembers();
+PlayerPrefs.SetString("MP_MyNickname", GetPlayerNickname());
+PlayerPrefs.SetInt("MP_MyTeam", myTeam);
+}
+private void OnReadyClicked()
+{
+if (!inLobby) return;
+isReady = !isReady;
+UpdateLobbyUI();
+SyncMyMemberAttributes();
+RefreshLobbyMembers();
+}
+private void OnStartMatchClicked()
+{
+if (!isHost || !isReady) return;
+LocalMatchNickname = GetPlayerNickname();
+LocalMatchTeam = myTeam;
+if (NetworkManager.singleton != null)
+{
+string targetScene = isPvpMode ? "sPvPArena" : ("s" + (currentSubModeIndex + 1) + "1");
+NetworkManager.singleton.ServerChangeScene(targetScene);
+}
+}
+private void OnLeaveRoomClicked()
+{
+if (!string.IsNullOrEmpty(currentEosLobbyId) && EOSManager.Initialized)
+{
+EOSManager.GetLobbyInterface().RemoveNotifyLobbyMemberStatusReceived(memberStatusNotifyId);
+if (isHost)
+{
+var destroyOpt = new DestroyLobbyOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+EOSManager.GetLobbyInterface().DestroyLobby(ref destroyOpt, null, (ref DestroyLobbyCallbackInfo cb) => { });
+}
+else
+{
+var leaveOpt = new LeaveLobbyOptions { LobbyId = currentEosLobbyId, LocalUserId = EOSManager.LocalUserProductID };
+EOSManager.GetLobbyInterface().LeaveLobby(ref leaveOpt, null, (ref LeaveLobbyCallbackInfo cb) => { });
+}
+}
+if (NetworkManager.singleton != null)
+{
+if (NetworkServer.active && NetworkClient.isConnected) NetworkManager.singleton.StopHost();
+else if (NetworkClient.isConnected) NetworkManager.singleton.StopClient();
+}
+inLobby = false;
+isHost = false;
+isBusyConnecting = false;
+currentMemberCount = 0;
+currentRoomCode = "";
+currentEosLobbyId = "";
+isReady = false;
+myTeam = 0;
+if (roomHeaderText != null) roomHeaderText.text = "";
 HideAllSlots();
 UpdateLobbyUI();
 }
@@ -775,10 +747,9 @@ if (img != null) img.color = color;
 }
 private string GenerateRoomCode()
 {
-    int num = Math.Abs(Guid.NewGuid().GetHashCode()) % 900000 + 100000;
-    return num.ToString();
+int num = Math.Abs(Guid.NewGuid().GetHashCode()) % 900000 + 100000;
+return num.ToString();
 }
-
 private string GetLocalIPv4()
 {
 try

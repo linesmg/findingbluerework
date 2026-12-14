@@ -35,6 +35,7 @@ public class RigidController : MonoBehaviour
 
     private bool grounded;
     private int state; // 0 = стоит, 1 = сидит, 2 = бежит
+    public bool IsCrouching => state == 1;
     private float speed;
     private float airStartY;
     private bool wasRunningOnTakeoff;
@@ -95,11 +96,16 @@ public class RigidController : MonoBehaviour
         airStartY = myTransform.position.y;
     }
 
+        private bool editorCrouchToggle;
+
     public virtual void Update()
     {
         if (Time.timeScale <= 0f) return;
 
-        bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C)
+        if (Input.GetKeyDown(KeyCode.C))
+            editorCrouchToggle = !editorCrouchToggle;
+
+        bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || editorCrouchToggle
                           || MobileInputBridge.CrouchHeld || MobileInputBridge.CrouchToggled;
 
         bool runHeld = Input.GetKey(KeyCode.LeftShift) || MobileInputBridge.IsRunning;
@@ -212,13 +218,20 @@ public class RigidController : MonoBehaviour
         }
     }
 
-    public virtual void FixedUpdate()
+        public virtual void FixedUpdate()
     {
         float inputX = Input.GetAxisRaw("Horizontal");
         float inputZ = Input.GetAxisRaw("Vertical");
 
         if (Mathf.Abs(MobileInputBridge.MoveX) > 0.01f) inputX = MobileInputBridge.MoveX;
         if (Mathf.Abs(MobileInputBridge.MoveY) > 0.01f) inputZ = MobileInputBridge.MoveY;
+
+        if (GameHUDController.IsMultiplayerPaused)
+        {
+            inputX = 0f;
+            inputZ = 0f;
+        }
+
 
         Vector3 inputDir = Vector3.ClampMagnitude(new Vector3(inputX, 0f, inputZ), 1f);
 
@@ -235,7 +248,7 @@ public class RigidController : MonoBehaviour
 
             rb.AddForce(velocityChange, ForceMode.VelocityChange);
 
-            bool jumpPressed = Input.GetButton("Jump") || MobileInputBridge.JumpDown || MobileInputBridge.JumpHeld;
+            bool jumpPressed = !GameHUDController.IsMultiplayerPaused && (Input.GetButton("Jump") || MobileInputBridge.JumpDown || MobileInputBridge.JumpHeld);
             if (canJump && jumpPressed)
             {
                 wasRunningOnTakeoff = (state == 2);

@@ -88,6 +88,7 @@ public class SniperScript : MonoBehaviour
     {
         get
         {
+            if (Mirror.NetworkClient.active) return true;
             try { return PreviewLabs.PlayerPrefs.GetInt("w3", 0) == 1; }
             catch { return false; }
         }
@@ -434,7 +435,8 @@ public class SniperScript : MonoBehaviour
         bool enemyHit = false;
 
         RaycastHit hit;
-        bool hitSolid = Physics.Raycast(rayOrigin, dirFromBarrel, out hit, range, layerMask.value, QueryTriggerInteraction.Ignore);
+        int mask = Mirror.NetworkClient.active ? (layerMask.value | (1 << 0) | (1 << LayerMask.NameToLayer("Player"))) : layerMask.value;
+bool hitSolid = Physics.Raycast(rayOrigin, dirFromBarrel, out hit, range, mask, QueryTriggerInteraction.Ignore);
         float maxDist = hitSolid ? hit.distance + 0.05f : range;
 
         HashSet<Transform> damagedRoots = new HashSet<Transform>();
@@ -447,11 +449,13 @@ public class SniperScript : MonoBehaviour
             if (hit.rigidbody != null && hit.transform.tag != "Player")
                 hit.rigidbody.AddForceAtPosition(Mathf.Min(force, 850f) * dirFromBarrel, hit.point);
 
-            if (hit.collider != null && hit.transform.tag != "Player")
-            {
-                damagedRoots.Add(hit.transform.root);
-                hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
-            }
+            if (hit.collider != null && (hit.transform.tag != "Player" || hit.transform.root != transform.root))
+{
+    damagedRoots.Add(hit.transform.root);
+    hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+    if (hit.transform.tag == "Player") enemyHit = true;
+}
+
 
             string tag = hit.transform.tag;
             GameObject decal = null;
@@ -503,6 +507,18 @@ public class SniperScript : MonoBehaviour
             else start = muzzle.position;
         }
         StartCoroutine(SpawnBulletTracer(start, endPoint));
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
+{
+    int hitType = 0;
+    if (hitSolid)
+    {
+        bool isLiving = hit.transform.CompareTag("Enemy") || hit.transform.CompareTag("Player") || hit.collider.GetComponentInParent<NetworkPlayerSetup>() != null;
+        hitType = isLiving ? 2 : 1;
+    }
+    netSetup.CmdNotifyGunShot(rayOrigin + dirFromBarrel * 0.5f, endPoint, hit.normal, hitType);
+}
+
 
         if (SoundOn) PlayAudioClip(soundFire, transform.position, 0.7f * SoundVolume);
         m_LastFrameShot = Time.frameCount;
