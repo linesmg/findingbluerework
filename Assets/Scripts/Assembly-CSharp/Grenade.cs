@@ -1,3 +1,4 @@
+using Mirror;
 using UnityEngine;
 
 public class Grenade : MonoBehaviour
@@ -14,6 +15,13 @@ public class Grenade : MonoBehaviour
     public float farSoundDistance = 25f;
     private bool exploded;
     private SaveTool stScript;
+
+    [HideInInspector] public bool isLocalOwner = true;
+
+    public void SetLocalOwner(bool localOwner)
+    {
+        isLocalOwner = localOwner;
+    }
 
     public virtual void Awake()
     {
@@ -38,7 +46,7 @@ public class Grenade : MonoBehaviour
         if (rend != null)
         {
             rend.enabled = false;
-            if (smoke != null) Destroy(smoke);
+            if (smoke != null && smoke.scene.IsValid()) Destroy(smoke);
         }
         else
         {
@@ -48,29 +56,36 @@ public class Grenade : MonoBehaviour
             }
         }
 
-        Vector3 position = thisTransform.position;
-        Collider[] colliders = Physics.OverlapSphere(position, explosionRadius);
-
-        if (colliders != null)
+        bool canApplyImpact = !NetworkClient.active || isLocalOwner;
+        if (canApplyImpact && explosionRadius > 0f)
         {
-            foreach (Collider col in colliders)
+            Vector3 position = thisTransform.position;
+            Collider[] colliders = Physics.OverlapSphere(position, explosionRadius);
+
+            if (colliders != null)
             {
-                if (col == null) continue;
-                col.gameObject.SendMessage("Destruct", SendMessageOptions.DontRequireReceiver);
-
-                Rigidbody rb = col.GetComponent<Rigidbody>();
-                if (rb == null && col.transform.parent != null)
-                    rb = col.transform.parent.GetComponent<Rigidbody>();
-
-                if (rb != null)
+                foreach (Collider col in colliders)
                 {
-                    rb.isKinematic = false;
-                    rb.AddExplosionForce(power, position, explosionRadius, 3f);
-                }
+                    if (col == null) continue;
+                    if (NetworkClient.active && col.GetComponentInParent<NetworkPlayerSetup>() != null)
+                        continue;
 
-                if (col.CompareTag("glass"))
-                {
-                    col.gameObject.SendMessage("BreakAll", SendMessageOptions.DontRequireReceiver);
+                    col.gameObject.SendMessage("Destruct", SendMessageOptions.DontRequireReceiver);
+
+                    Rigidbody rb = col.GetComponent<Rigidbody>();
+                    if (rb == null && col.transform.parent != null)
+                        rb = col.transform.parent.GetComponent<Rigidbody>();
+
+                    if (rb != null)
+                    {
+                        rb.isKinematic = false;
+                        rb.AddExplosionForce(power, position, explosionRadius, 3f);
+                    }
+
+                    if (col.CompareTag("glass"))
+                    {
+                        col.gameObject.SendMessage("BreakAll", SendMessageOptions.DontRequireReceiver);
+                    }
                 }
             }
         }
@@ -78,7 +93,8 @@ public class Grenade : MonoBehaviour
         gameObject.SendMessage("Explode", SendMessageOptions.DontRequireReceiver);
         if (explosionEmitter != null)
         {
-            Instantiate(explosionEmitter, transform.position, Quaternion.identity);
+            GameObject exp = Instantiate(explosionEmitter, transform.position, Quaternion.identity);
+            exp.BroadcastMessage("SetLocalOwner", isLocalOwner, SendMessageOptions.DontRequireReceiver);
         }
     }
 

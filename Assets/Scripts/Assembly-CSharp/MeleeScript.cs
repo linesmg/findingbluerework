@@ -116,7 +116,12 @@ public class MeleeScript : MonoBehaviour
         Camera cam = GetMainCamera();
         Vector3 rayPos = cam != null ? cam.transform.position : transform.position;
         Vector3 direction = cam != null ? cam.transform.forward : transform.forward;
+
+        int playerLayer = LayerMask.NameToLayer("Player");
         int meleeMask = layerMask.value | 1 | (1 << LayerMask.NameToLayer("TransparentFX"));
+        if (Mirror.NetworkClient.active && playerLayer >= 0)
+            meleeMask |= (1 << playerLayer);
+
         float reach = Mathf.Max(meleeAttackRange, 3.8f);
 
         RaycastHit[] hits = Physics.SphereCastAll(rayPos, 0.35f, direction, reach, meleeMask, QueryTriggerInteraction.Collide);
@@ -128,7 +133,24 @@ public class MeleeScript : MonoBehaviour
             RaycastHit hit = hits[i];
             if (hit.collider == null || hit.transform.root == transform.root) continue;
 
-            if (hit.rigidbody != null)
+            NetworkPlayerSetup hitNetPlayer = Mirror.NetworkClient.active
+                ? hit.collider.GetComponentInParent<NetworkPlayerSetup>()
+                : null;
+
+            if (hitNetPlayer != null)
+            {
+                if (hitNetPlayer.isLocalPlayer || hitNetPlayer.syncedIsRespawning) continue;
+
+                if (meleeHitEnemy != null)
+                    Instantiate(meleeHitEnemy, hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal));
+                PlaySlashSound();
+
+                hit.collider.SendMessageUpwards("ApplyDamage", meleeDamage, SendMessageOptions.DontRequireReceiver);
+                GameHUDController.TriggerHitmarker();
+                break;
+            }
+
+            if (hit.rigidbody != null && hit.transform.tag != "Player")
                 hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
 
             string tag = hit.transform.tag;

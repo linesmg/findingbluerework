@@ -36,6 +36,7 @@ public class RigidController : MonoBehaviour
     private bool grounded;
     private int state; // 0 = стоит, 1 = сидит, 2 = бежит
     public bool IsCrouching => state == 1;
+    public bool IsRunningState => state == 2;
     private float speed;
     private float airStartY;
     private bool wasRunningOnTakeoff;
@@ -96,7 +97,7 @@ public class RigidController : MonoBehaviour
         airStartY = myTransform.position.y;
     }
 
-        private bool editorCrouchToggle;
+    private bool editorCrouchToggle;
 
     public virtual void Update()
     {
@@ -218,7 +219,7 @@ public class RigidController : MonoBehaviour
         }
     }
 
-        public virtual void FixedUpdate()
+    public virtual void FixedUpdate()
     {
         float inputX = Input.GetAxisRaw("Horizontal");
         float inputZ = Input.GetAxisRaw("Vertical");
@@ -231,7 +232,6 @@ public class RigidController : MonoBehaviour
             inputX = 0f;
             inputZ = 0f;
         }
-
 
         Vector3 inputDir = Vector3.ClampMagnitude(new Vector3(inputX, 0f, inputZ), 1f);
 

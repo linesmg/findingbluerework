@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using TMPro;
@@ -18,6 +19,13 @@ public class GameHUDController : MonoBehaviour
     private const int DefaultMaxHp = 300;
     private const float WinDelaySeconds = 2.0f;
     private const float SpringDuration = 0.28f;
+    private const float RespawnDurationSeconds = 3.0f;
+
+    private const float HitmarkerDuration = 0.16f;
+    private const int MaxKillFeedEntries = 4;
+    private const float KillFeedHoldSeconds = 4.0f;
+    private const float KillFeedFadeSeconds = 0.45f;
+    private const float KillFeedSpacing = 8f;
 
     [Header("Постоянный HUD (HUD_Base)")]
     public RectTransform healthFillRect;
@@ -56,6 +64,8 @@ public class GameHUDController : MonoBehaviour
     public Image pauseMusicIconImage;
     public Sprite[] pauseMusicLevelSprites;
 
+    private static GameHUDController instance;
+
     private int maxHp = DefaultMaxHp;
     private int currentHp = DefaultMaxHp;
     private bool isPaused;
@@ -83,6 +93,7 @@ public class GameHUDController : MonoBehaviour
 
     private readonly Color hpGreen = new Color(0.133f, 0.773f, 0.369f);
     private readonly Color hpRed = new Color(0.937f, 0.267f, 0.267f);
+    private readonly Color teamBlue = new Color(0.25f, 0.65f, 1f, 1f);
     private readonly Color starGold = new Color(1f, 0.82f, 0.4f, 1f);
 
     private static readonly Regex LeadingDigitsRegex = new Regex(@"^\d+", RegexOptions.Compiled);
@@ -121,8 +132,50 @@ public class GameHUDController : MonoBehaviour
     private Coroutine pauseSpringCoroutine;
     private Coroutine endSpringCoroutine;
 
+    // UI оверлей смерти в мультиплеере
+    private GameObject deathOverlayPanel;
+    private CanvasGroup deathOverlayCanvasGroup;
+    private RectTransform deathCardRect;
+    private TMP_Text deathCountdownText;
+    private RectTransform deathProgressFillRect;
+    private Coroutine deathSpringCoroutine;
+    private bool wasRespawningUI;
+
+    // Хитмаркер
+    private RectTransform hitmarkerRoot;
+    private CanvasGroup hitmarkerCanvasGroup;
+    private Image[] hitmarkerBars;
+    private Coroutine hitmarkerCoroutine;
+    private AudioSource hitmarkerAudioSource;
+    private AudioClip hitmarkerClip;
+    private bool hitmarkerClipProcedural;
+    private int lastHitmarkerFrame = -1;
+    private bool lastHitmarkerWasKill;
+
+    // Киллфид
+    private sealed class KillFeedItem
+    {
+        public GameObject gameObject;
+        public RectTransform rect;
+        public CanvasGroup canvasGroup;
+        public float age;
+        public float targetY;
+    }
+
+    private RectTransform killFeedContainer;
+    private readonly List<KillFeedItem> killFeedItems = new List<KillFeedItem>(MaxKillFeedEntries);
+
+    // Табло счёта команд (Blue vs Red)
+    private GameObject scoreboardPanel;
+    private TMP_Text scoreboardBlueCountText;
+    private TMP_Text scoreboardRedCountText;
+    private int lastDisplayedBlueKills = -1;
+    private int lastDisplayedRedKills = -1;
+
     private void Awake()
     {
+        instance = this;
+
         GameObject playerObj = GameObject.Find("Player");
         if (playerObj != null)
         {
@@ -214,6 +267,15 @@ public class GameHUDController : MonoBehaviour
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
         if (endStagePanel != null) endStagePanel.SetActive(false);
 
+        EnsureHitmarkerCreated();
+        if (NetworkClient.active)
+        {
+            EnsureKillFeedCreated();
+            EnsureScoreboardCreated();
+            ApplyTeamScoreUI(NetworkPlayerSetup.blueKills, NetworkPlayerSetup.redKills);
+        }
+        EnsureDeathOverlayCreated();
+
         WireButtons();
         WireSliders();
 
@@ -233,7 +295,7 @@ public class GameHUDController : MonoBehaviour
             }
         }
 
-                if ((NetworkClient.active || NetworkServer.active) && restartButton != null)
+        if ((NetworkClient.active || NetworkServer.active) && restartButton != null)
             restartButton.gameObject.SetActive(false);
 
         BoostMobileTouchTargets();
@@ -242,7 +304,6 @@ public class GameHUDController : MonoBehaviour
         UpdateHealthUI();
         ApplyAudioVolumes();
     }
-
 
     private void UpdateMobileUIVisibility()
     {
@@ -345,15 +406,33 @@ public class GameHUDController : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && !isGameOver)
+        bool isRespawning = PlayerDamageNew.IsLocalRespawning;
+
+        if (pauseHudButton != null && pauseHudButton.interactable == isRespawning)
+            pauseHudButton.interactable = !isRespawning;
+
+        if (isRespawning)
+        {
+            ForceClosePauseOnDeath();
+        }
+        else if (Input.GetKeyDown(KeyCode.Escape) && !isGameOver)
         {
             TogglePause();
             return;
         }
 
+        UpdateDeathOverlay(isRespawning);
+        UpdateKillFeedEntries();
+
+        if (NetworkClient.active)
+        {
+            if (scoreboardPanel == null)
+                EnsureScoreboardCreated();
+            ApplyTeamScoreUI(NetworkPlayerSetup.blueKills, NetworkPlayerSetup.redKills);
+        }
+
         bool isMultiplayer = NetworkClient.active || NetworkServer.active;
         if (isGameOver || (isPaused && !isMultiplayer)) return;
-
 
         if (NetworkClient.active && playerDamage == null && NetworkClient.localPlayer != null)
         {
@@ -362,7 +441,6 @@ public class GameHUDController : MonoBehaviour
             weaponManager = localObj.GetComponentInChildren<WeaponManager>(true);
             InitializeMaxHp();
         }
-
 
         UpdateHealthFromScript();
         UpdateWeaponAndAmmo();
@@ -401,6 +479,14 @@ public class GameHUDController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (instance == this) instance = null;
+
+        if (hitmarkerClipProcedural && hitmarkerClip != null)
+        {
+            Destroy(hitmarkerClip);
+            hitmarkerClip = null;
+        }
+
         foreach (var kv in WhiteSpriteCache)
         {
             if (kv.Value != null && kv.Value != kv.Key)
@@ -414,6 +500,758 @@ public class GameHUDController : MonoBehaviour
         }
         WhiteSpriteCache.Clear();
         FieldCache.Clear();
+    }
+
+    // ------------------------------------------------------------------
+    // Hitmarker (Multiplayer Hit Feedback)
+    // ------------------------------------------------------------------
+
+    public static void TriggerHitmarker(bool isKill = false)
+    {
+        if (instance == null || !instance.isActiveAndEnabled) return;
+        instance.TriggerHitmarkerInternal(isKill);
+    }
+
+    private void EnsureHitmarkerCreated()
+    {
+        if (hitmarkerRoot != null) return;
+
+        Transform canvasRoot = GetRootCanvasTransform();
+
+        GameObject rootGo = new GameObject("MultiplayerHitmarker", typeof(RectTransform), typeof(CanvasGroup));
+        rootGo.transform.SetParent(canvasRoot, false);
+        PlaceBehindDeathOverlay(rootGo.transform);
+
+        hitmarkerRoot = rootGo.GetComponent<RectTransform>();
+        hitmarkerRoot.anchorMin = new Vector2(0.5f, 0.5f);
+        hitmarkerRoot.anchorMax = new Vector2(0.5f, 0.5f);
+        hitmarkerRoot.pivot = new Vector2(0.5f, 0.5f);
+        hitmarkerRoot.anchoredPosition = Vector2.zero;
+        hitmarkerRoot.sizeDelta = new Vector2(64f, 64f);
+
+        hitmarkerCanvasGroup = rootGo.GetComponent<CanvasGroup>();
+        hitmarkerCanvasGroup.alpha = 0f;
+        hitmarkerCanvasGroup.interactable = false;
+        hitmarkerCanvasGroup.blocksRaycasts = false;
+
+        hitmarkerBars = new Image[4];
+        Vector2[] positions =
+        {
+            new Vector2(-11f,  11f), // TopLeft
+            new Vector2( 11f,  11f), // TopRight
+            new Vector2(-11f, -11f), // BottomLeft
+            new Vector2( 11f, -11f)  // BottomRight
+        };
+        float[] angles = { -45f, 45f, 45f, -45f };
+
+        for (int i = 0; i < 4; i++)
+        {
+            GameObject barGo = new GameObject($"Bar_{i}", typeof(RectTransform), typeof(Image), typeof(Outline));
+            barGo.transform.SetParent(hitmarkerRoot, false);
+
+            RectTransform barRect = barGo.GetComponent<RectTransform>();
+            barRect.anchorMin = new Vector2(0.5f, 0.5f);
+            barRect.anchorMax = new Vector2(0.5f, 0.5f);
+            barRect.pivot = new Vector2(0.5f, 0.5f);
+            barRect.anchoredPosition = positions[i];
+            barRect.sizeDelta = new Vector2(15f, 3.2f);
+            barRect.localEulerAngles = new Vector3(0f, 0f, angles[i]);
+
+            Image img = barGo.GetComponent<Image>();
+            img.color = Color.white;
+            img.raycastTarget = false;
+
+            Outline outline = barGo.GetComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            outline.effectDistance = new Vector2(1f, -1f);
+
+            hitmarkerBars[i] = img;
+        }
+    }
+
+    private void EnsureHitmarkerAudio()
+    {
+        if (hitmarkerAudioSource == null)
+        {
+            hitmarkerAudioSource = gameObject.AddComponent<AudioSource>();
+            hitmarkerAudioSource.playOnAwake = false;
+            hitmarkerAudioSource.loop = false;
+            hitmarkerAudioSource.spatialBlend = 0f;
+            hitmarkerAudioSource.ignoreListenerPause = true;
+        }
+
+        if (hitmarkerClip == null)
+        {
+            hitmarkerClip = Resources.Load<AudioClip>("Hitmarker");
+            if (hitmarkerClip == null)
+            {
+                hitmarkerClip = CreateProceduralHitClickClip();
+                hitmarkerClipProcedural = hitmarkerClip != null;
+            }
+        }
+    }
+
+    private static AudioClip CreateProceduralHitClickClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.045f;
+        int sampleCount = Mathf.RoundToInt(sampleRate * duration);
+        float[] data = new float[sampleCount];
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = (float)i / sampleRate;
+            float env = Mathf.Exp(-t * 95f);
+            float body = Mathf.Sin(2f * Mathf.PI * 1450f * t) * 0.55f
+                       + Mathf.Sin(2f * Mathf.PI * 2650f * t) * 0.35f;
+            float transient = (t < 0.004f) ? (1f - t / 0.004f) * 0.45f : 0f;
+            data[i] = Mathf.Clamp((body + transient) * env * 0.7f, -1f, 1f);
+        }
+
+        AudioClip clip = AudioClip.Create("ProceduralHitmarkerClick", sampleCount, 1, sampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private void TriggerHitmarkerInternal(bool isKill)
+    {
+        EnsureHitmarkerCreated();
+
+        if (lastHitmarkerFrame == Time.frameCount)
+        {
+            if (isKill && !lastHitmarkerWasKill)
+            {
+                lastHitmarkerWasKill = true;
+                if (hitmarkerCoroutine != null) StopCoroutine(hitmarkerCoroutine);
+                hitmarkerCoroutine = StartCoroutine(AnimateHitmarker(true));
+            }
+            return;
+        }
+
+        lastHitmarkerFrame = Time.frameCount;
+        lastHitmarkerWasKill = isKill;
+
+        PlayHitmarkerSound(isKill);
+
+        if (hitmarkerCoroutine != null)
+            StopCoroutine(hitmarkerCoroutine);
+        hitmarkerCoroutine = StartCoroutine(AnimateHitmarker(isKill));
+    }
+
+    private void PlayHitmarkerSound(bool isKill)
+    {
+        float soundVol = PlayerPrefs.GetFloat("SoundVolume", 1f);
+        if (soundVol <= 0.01f) return;
+
+        EnsureHitmarkerAudio();
+        if (hitmarkerAudioSource == null || hitmarkerClip == null) return;
+
+        hitmarkerAudioSource.volume = soundVol;
+        hitmarkerAudioSource.pitch = isKill ? 1.15f : 1.0f;
+        hitmarkerAudioSource.PlayOneShot(hitmarkerClip, 1f);
+    }
+
+    private IEnumerator AnimateHitmarker(bool isKill)
+    {
+        if (hitmarkerRoot == null || hitmarkerCanvasGroup == null) yield break;
+
+        Color col = isKill ? hpRed : Color.white;
+        if (hitmarkerBars != null)
+        {
+            for (int i = 0; i < hitmarkerBars.Length; i++)
+                if (hitmarkerBars[i] != null) hitmarkerBars[i].color = col;
+        }
+
+        float startScale = isKill ? 1.48f : 1.32f;
+        float endScale = 0.94f;
+        float elapsed = 0f;
+
+        hitmarkerCanvasGroup.alpha = 1f;
+        hitmarkerRoot.localScale = new Vector3(startScale, startScale, 1f);
+
+        while (elapsed < HitmarkerDuration && hitmarkerRoot != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / HitmarkerDuration);
+            float easeOut = 1f - Mathf.Pow(1f - t, 2f);
+            float scale = Mathf.Lerp(startScale, endScale, easeOut);
+
+            hitmarkerRoot.localScale = new Vector3(scale, scale, 1f);
+            hitmarkerCanvasGroup.alpha = 1f - (t * t);
+            yield return null;
+        }
+
+        if (hitmarkerCanvasGroup != null) hitmarkerCanvasGroup.alpha = 0f;
+        if (hitmarkerRoot != null) hitmarkerRoot.localScale = Vector3.one;
+        hitmarkerCoroutine = null;
+    }
+
+    // ------------------------------------------------------------------
+    // Kill Feed (Top-Right)
+    // ------------------------------------------------------------------
+
+    public static void AddKillFeedEntry(string killerName, int killerTeam, string victimName, int victimTeam, string weaponName)
+    {
+        if (instance == null || !instance.isActiveAndEnabled) return;
+        instance.AddKillFeedEntryInternal(killerName, killerTeam, victimName, victimTeam, weaponName);
+    }
+
+    private TMP_FontAsset GetUIFont()
+    {
+        if (healthText != null && healthText.font != null) return healthText.font;
+        return TMP_Settings.defaultFontAsset;
+    }
+
+    private void EnsureKillFeedCreated()
+    {
+        if (killFeedContainer != null) return;
+
+        Transform canvasRoot = GetRootCanvasTransform();
+        GameObject containerGo = new GameObject("MultiplayerKillFeed", typeof(RectTransform));
+        containerGo.transform.SetParent(canvasRoot, false);
+        PlaceBehindDeathOverlay(containerGo.transform);
+
+        killFeedContainer = containerGo.GetComponent<RectTransform>();
+        killFeedContainer.anchorMin = new Vector2(1f, 1f);
+        killFeedContainer.anchorMax = new Vector2(1f, 1f);
+        killFeedContainer.pivot = new Vector2(1f, 1f);
+
+        float topOffset = 130f;
+        if (pauseHudButton != null)
+        {
+            RectTransform pauseRt = pauseHudButton.GetComponent<RectTransform>();
+            RectTransform canvasRt = canvasRoot as RectTransform;
+            if (pauseRt != null && canvasRt != null)
+            {
+                Vector3[] corners = new Vector3[4];
+                pauseRt.GetWorldCorners(corners);
+                float bottomLocalY = canvasRoot.InverseTransformPoint(corners[0]).y;
+                float distFromTop = canvasRt.rect.yMax - bottomLocalY;
+                if (distFromTop > 0f && distFromTop < 400f)
+                    topOffset = Mathf.Max(120f, distFromTop + 16f);
+            }
+        }
+
+        killFeedContainer.anchoredPosition = new Vector2(-24f, -topOffset);
+        killFeedContainer.sizeDelta = new Vector2(600f, 260f);
+    }
+
+    private static string FormatKillFeedName(string rawName, string fallback)
+    {
+        string clean = string.IsNullOrWhiteSpace(rawName) ? fallback : rawName.Trim();
+        if (clean.Length > 18) clean = clean.Substring(0, 17) + "…";
+        return clean;
+    }
+
+    private Color GetTeamColor(int team)
+    {
+        return team == 1 ? hpRed : teamBlue;
+    }
+
+    private void AddKillFeedEntryInternal(string killerName, int killerTeam, string victimName, int victimTeam, string weaponName)
+    {
+        EnsureKillFeedCreated();
+
+        while (killFeedItems.Count >= MaxKillFeedEntries)
+        {
+            int lastIdx = killFeedItems.Count - 1;
+            if (killFeedItems[lastIdx].gameObject != null)
+                Destroy(killFeedItems[lastIdx].gameObject);
+            killFeedItems.RemoveAt(lastIdx);
+        }
+
+        TMP_FontAsset uiFont = GetUIFont();
+
+        GameObject entryGo = new GameObject("KillFeedEntry", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(CanvasGroup), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+        entryGo.transform.SetParent(killFeedContainer, false);
+
+        RectTransform entryRect = entryGo.GetComponent<RectTransform>();
+        entryRect.anchorMin = new Vector2(1f, 1f);
+        entryRect.anchorMax = new Vector2(1f, 1f);
+        entryRect.pivot = new Vector2(1f, 1f);
+
+        Image bgImg = entryGo.GetComponent<Image>();
+        bgImg.color = new Color(0.065f, 0.08f, 0.12f, 0.88f);
+        bgImg.raycastTarget = false;
+
+        Outline border = entryGo.GetComponent<Outline>();
+        border.effectColor = new Color(1f, 1f, 1f, 0.12f);
+        border.effectDistance = new Vector2(1f, -1f);
+
+        CanvasGroup cg = entryGo.GetComponent<CanvasGroup>();
+        cg.alpha = 1f;
+        cg.interactable = false;
+        cg.blocksRaycasts = false;
+
+        HorizontalLayoutGroup layout = entryGo.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(14, 14, 7, 7);
+        layout.spacing = 10f;
+        layout.childAlignment = TextAnchor.MiddleRight;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        ContentSizeFitter fitter = entryGo.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        // [Killer]
+        CreateKillFeedText(entryGo.transform, "KillerText", FormatKillFeedName(killerName, "Player"), 20f, GetTeamColor(killerTeam), uiFont);
+
+        // [WEAPON]
+        string cleanWeapon = string.IsNullOrWhiteSpace(weaponName) ? "WEAPON" : weaponName.Trim().ToUpperInvariant();
+        GameObject weaponPill = new GameObject("WeaponBadge", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
+        weaponPill.transform.SetParent(entryGo.transform, false);
+
+        Image pillBg = weaponPill.GetComponent<Image>();
+        pillBg.color = new Color(0.14f, 0.17f, 0.24f, 0.95f);
+        pillBg.raycastTarget = false;
+
+        HorizontalLayoutGroup pillLayout = weaponPill.GetComponent<HorizontalLayoutGroup>();
+        pillLayout.padding = new RectOffset(8, 8, 2, 2);
+        pillLayout.childAlignment = TextAnchor.MiddleCenter;
+        pillLayout.childControlWidth = true;
+        pillLayout.childControlHeight = true;
+        pillLayout.childForceExpandWidth = false;
+        pillLayout.childForceExpandHeight = false;
+
+        CreateKillFeedText(weaponPill.transform, "WeaponText", cleanWeapon, 15f, new Color(0.86f, 0.89f, 0.95f, 1f), uiFont);
+
+        // [Victim]
+        CreateKillFeedText(entryGo.transform, "VictimText", FormatKillFeedName(victimName, "Player"), 20f, GetTeamColor(victimTeam), uiFont);
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(entryRect);
+        entryRect.anchoredPosition = Vector2.zero;
+
+        KillFeedItem itemData = new KillFeedItem
+        {
+            gameObject = entryGo,
+            rect = entryRect,
+            canvasGroup = cg,
+            age = 0f,
+            targetY = 0f
+        };
+
+        killFeedItems.Insert(0, itemData);
+        RecalculateKillFeedTargets();
+    }
+
+    private static void CreateKillFeedText(Transform parent, string objName, string text, float fontSize, Color color, TMP_FontAsset font)
+    {
+        GameObject go = new GameObject(objName, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.transform.SetParent(parent, false);
+
+        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = color;
+        tmp.enableWordWrapping = false;
+        tmp.alignment = TextAlignmentOptions.MidlineLeft;
+        tmp.raycastTarget = false;
+    }
+
+    private void RecalculateKillFeedTargets()
+    {
+        float y = 0f;
+        for (int i = 0; i < killFeedItems.Count; i++)
+        {
+            KillFeedItem itemData = killFeedItems[i];
+            itemData.targetY = -y;
+            float h = (itemData.rect != null && itemData.rect.sizeDelta.y > 1f) ? itemData.rect.sizeDelta.y : 38f;
+            y += h + KillFeedSpacing;
+        }
+    }
+
+    private void UpdateKillFeedEntries()
+    {
+        if (killFeedItems.Count == 0) return;
+
+        float dt = Time.unscaledDeltaTime;
+        bool removedAny = false;
+
+        for (int i = killFeedItems.Count - 1; i >= 0; i--)
+        {
+            KillFeedItem itemData = killFeedItems[i];
+            if (itemData.gameObject == null)
+            {
+                killFeedItems.RemoveAt(i);
+                removedAny = true;
+                continue;
+            }
+
+            itemData.age += dt;
+
+            if (itemData.rect != null)
+            {
+                Vector2 pos = itemData.rect.anchoredPosition;
+                pos.y = Mathf.Lerp(pos.y, itemData.targetY, Mathf.Clamp01(dt * 14f));
+                itemData.rect.anchoredPosition = pos;
+            }
+
+            if (itemData.age >= KillFeedHoldSeconds)
+            {
+                float fadeT = (itemData.age - KillFeedHoldSeconds) / KillFeedFadeSeconds;
+                if (fadeT >= 1f)
+                {
+                    Destroy(itemData.gameObject);
+                    killFeedItems.RemoveAt(i);
+                    removedAny = true;
+                    continue;
+                }
+                if (itemData.canvasGroup != null)
+                    itemData.canvasGroup.alpha = 1f - Mathf.Clamp01(fadeT);
+            }
+        }
+
+        if (removedAny)
+            RecalculateKillFeedTargets();
+    }
+
+    // ------------------------------------------------------------------
+    // Team Scoreboard (Top-Center: BLUE 0 : 0 RED)
+    // ------------------------------------------------------------------
+
+    public static void UpdateTeamScoreUI(int blueKills, int redKills)
+    {
+        if (instance == null || !instance.isActiveAndEnabled) return;
+        instance.ApplyTeamScoreUI(blueKills, redKills);
+    }
+
+    private void EnsureScoreboardCreated()
+    {
+        if (scoreboardPanel != null) return;
+
+        Transform canvasRoot = GetRootCanvasTransform();
+        TMP_FontAsset uiFont = GetUIFont();
+
+        scoreboardPanel = new GameObject("MultiplayerTeamScoreboard", typeof(RectTransform), typeof(Image), typeof(Outline));
+        scoreboardPanel.transform.SetParent(canvasRoot, false);
+        PlaceBehindDeathOverlay(scoreboardPanel.transform);
+
+        RectTransform panelRect = scoreboardPanel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.5f, 1f);
+        panelRect.anchorMax = new Vector2(0.5f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(0f, -14f);
+        panelRect.sizeDelta = new Vector2(360f, 52f);
+
+        Image panelImg = scoreboardPanel.GetComponent<Image>();
+        panelImg.color = new Color(0.075f, 0.09f, 0.135f, 0.92f);
+        panelImg.raycastTarget = false;
+
+        Outline panelOutline = scoreboardPanel.GetComponent<Outline>();
+        panelOutline.effectColor = new Color(1f, 1f, 1f, 0.14f);
+        panelOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        // Синий акцент слева
+        CreateScoreboardAccent(scoreboardPanel.transform, "BlueAccent", true, teamBlue);
+        // Красный акцент справа
+        CreateScoreboardAccent(scoreboardPanel.transform, "RedAccent", false, hpRed);
+
+        // BLUE   0   :   0   RED
+        CreateScoreboardText(scoreboardPanel.transform, "BlueLabel", "BLUE", 18f, teamBlue, TextAlignmentOptions.MidlineLeft, 16f, 92f, uiFont);
+        scoreboardBlueCountText = CreateScoreboardText(scoreboardPanel.transform, "BlueScore", "0", 28f, Color.white, TextAlignmentOptions.MidlineRight, 94f, 160f, uiFont);
+        CreateScoreboardText(scoreboardPanel.transform, "Separator", ":", 24f, new Color(0.65f, 0.7f, 0.78f, 1f), TextAlignmentOptions.Center, 162f, 198f, uiFont);
+        scoreboardRedCountText = CreateScoreboardText(scoreboardPanel.transform, "RedScore", "0", 28f, Color.white, TextAlignmentOptions.MidlineLeft, 200f, 266f, uiFont);
+        CreateScoreboardText(scoreboardPanel.transform, "RedLabel", "RED", 18f, hpRed, TextAlignmentOptions.MidlineRight, 268f, 344f, uiFont);
+    }
+
+    private static void CreateScoreboardAccent(Transform parent, string objName, bool leftSide, Color color)
+    {
+        GameObject stripeGo = new GameObject(objName, typeof(RectTransform), typeof(Image));
+        stripeGo.transform.SetParent(parent, false);
+
+        RectTransform rt = stripeGo.GetComponent<RectTransform>();
+        rt.anchorMin = leftSide ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+        rt.anchorMax = leftSide ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+        rt.pivot = leftSide ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(5f, 0f);
+
+        Image img = stripeGo.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+    }
+
+    private static TMP_Text CreateScoreboardText(Transform parent, string objName, string text, float fontSize, Color color, TextAlignmentOptions alignment, float leftX, float rightX, TMP_FontAsset font)
+    {
+        GameObject go = new GameObject(objName, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.transform.SetParent(parent, false);
+
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0f, 0f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = new Vector2(leftX, 0f);
+        rt.offsetMax = new Vector2(rightX, 0f);
+
+        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = color;
+        tmp.alignment = alignment;
+        tmp.enableWordWrapping = false;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    private void ApplyTeamScoreUI(int blueKills, int redKills)
+    {
+        if (!NetworkClient.active) return;
+        EnsureScoreboardCreated();
+
+        if (lastDisplayedBlueKills == blueKills && lastDisplayedRedKills == redKills) return;
+        lastDisplayedBlueKills = blueKills;
+        lastDisplayedRedKills = redKills;
+
+        if (scoreboardBlueCountText != null)
+            scoreboardBlueCountText.text = Mathf.Max(0, blueKills).ToString();
+        if (scoreboardRedCountText != null)
+            scoreboardRedCountText.text = Mathf.Max(0, redKills).ToString();
+    }
+
+    private void PlaceBehindDeathOverlay(Transform uiTransform)
+    {
+        if (deathOverlayPanel != null)
+            uiTransform.SetSiblingIndex(Mathf.Max(0, deathOverlayPanel.transform.GetSiblingIndex()));
+        else
+            uiTransform.SetAsLastSibling();
+    }
+
+    // ------------------------------------------------------------------
+    // Death Overlay (Multiplayer Respawn UI)
+    // ------------------------------------------------------------------
+
+    private Transform GetRootCanvasTransform()
+    {
+        Canvas ownCanvas = GetComponent<Canvas>();
+        if (ownCanvas != null) return ownCanvas.transform;
+
+        Canvas parentCanvas = GetComponentInParent<Canvas>();
+        if (parentCanvas != null) return parentCanvas.rootCanvas.transform;
+
+        return transform;
+    }
+
+    private void EnsureDeathOverlayCreated()
+    {
+        if (deathOverlayPanel != null) return;
+
+        Transform canvasRoot = GetRootCanvasTransform();
+        TMP_FontAsset uiFont = healthText != null ? healthText.font : null;
+
+        // Полупрозрачный тёмный фон с CanvasGroup
+        deathOverlayPanel = new GameObject("MultiplayerDeathOverlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        deathOverlayPanel.transform.SetParent(canvasRoot, false);
+        deathOverlayPanel.transform.SetAsLastSibling();
+
+        RectTransform bgRect = deathOverlayPanel.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = Vector2.zero;
+        bgRect.offsetMax = Vector2.zero;
+
+        Image bgImage = deathOverlayPanel.GetComponent<Image>();
+        bgImage.color = new Color(0.03f, 0.04f, 0.07f, 0.78f);
+        bgImage.raycastTarget = true;
+
+        deathOverlayCanvasGroup = deathOverlayPanel.GetComponent<CanvasGroup>();
+        deathOverlayCanvasGroup.alpha = 0f;
+        deathOverlayCanvasGroup.interactable = false;
+        deathOverlayCanvasGroup.blocksRaycasts = true;
+
+        // Центральная карточка
+        GameObject cardGo = new GameObject("DeathCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+        cardGo.transform.SetParent(deathOverlayPanel.transform, false);
+
+        deathCardRect = cardGo.GetComponent<RectTransform>();
+        deathCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        deathCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        deathCardRect.pivot = new Vector2(0.5f, 0.5f);
+        deathCardRect.sizeDelta = new Vector2(680f, 250f);
+
+        Image cardImg = cardGo.GetComponent<Image>();
+        cardImg.color = new Color(0.075f, 0.09f, 0.135f, 0.96f);
+
+        Outline cardOutline = cardGo.GetComponent<Outline>();
+        cardOutline.effectColor = new Color(0.937f, 0.267f, 0.267f, 0.38f);
+        cardOutline.effectDistance = new Vector2(2f, -2f);
+
+        // Красная верхняя полоска
+        GameObject topStripeGo = new GameObject("TopAccentStripe", typeof(RectTransform), typeof(Image));
+        topStripeGo.transform.SetParent(cardGo.transform, false);
+
+        RectTransform stripeRect = topStripeGo.GetComponent<RectTransform>();
+        stripeRect.anchorMin = new Vector2(0f, 1f);
+        stripeRect.anchorMax = new Vector2(1f, 1f);
+        stripeRect.pivot = new Vector2(0.5f, 1f);
+        stripeRect.anchoredPosition = Vector2.zero;
+        stripeRect.sizeDelta = new Vector2(0f, 8f);
+
+        Image stripeImg = topStripeGo.GetComponent<Image>();
+        stripeImg.color = hpRed;
+
+        // Заголовок YOU WERE ELIMINATED
+        GameObject titleGo = new GameObject("EliminatedTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+        titleGo.transform.SetParent(cardGo.transform, false);
+
+        RectTransform titleRect = titleGo.GetComponent<RectTransform>();
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.anchoredPosition = new Vector2(0f, -44f);
+        titleRect.sizeDelta = new Vector2(-60f, 64f);
+
+        TextMeshProUGUI titleTmp = titleGo.GetComponent<TextMeshProUGUI>();
+        if (uiFont != null) titleTmp.font = uiFont;
+        titleTmp.text = "YOU WERE ELIMINATED";
+        titleTmp.fontSize = 40f;
+        titleTmp.fontStyle = FontStyles.Bold;
+        titleTmp.alignment = TextAlignmentOptions.Center;
+        titleTmp.color = hpRed;
+        titleTmp.enableAutoSizing = true;
+        titleTmp.fontSizeMin = 24f;
+        titleTmp.fontSizeMax = 42f;
+
+        // Текст обратного отсчёта
+        GameObject countdownGo = new GameObject("RespawnCountdownText", typeof(RectTransform), typeof(TextMeshProUGUI));
+        countdownGo.transform.SetParent(cardGo.transform, false);
+
+        RectTransform countdownRect = countdownGo.GetComponent<RectTransform>();
+        countdownRect.anchorMin = new Vector2(0f, 1f);
+        countdownRect.anchorMax = new Vector2(1f, 1f);
+        countdownRect.pivot = new Vector2(0.5f, 1f);
+        countdownRect.anchoredPosition = new Vector2(0f, -118f);
+        countdownRect.sizeDelta = new Vector2(-60f, 44f);
+
+        TextMeshProUGUI countdownTmp = countdownGo.GetComponent<TextMeshProUGUI>();
+        if (uiFont != null) countdownTmp.font = uiFont;
+        countdownTmp.text = "Respawning in 3.0s...";
+        countdownTmp.fontSize = 26f;
+        countdownTmp.fontStyle = FontStyles.Normal;
+        countdownTmp.alignment = TextAlignmentOptions.Center;
+        countdownTmp.color = new Color(0.92f, 0.94f, 0.98f, 1f);
+        deathCountdownText = countdownTmp;
+
+        // Полоса прогресса возрождения
+        GameObject barTrackGo = new GameObject("RespawnProgressTrack", typeof(RectTransform), typeof(Image));
+        barTrackGo.transform.SetParent(cardGo.transform, false);
+
+        RectTransform trackRect = barTrackGo.GetComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0.5f, 0f);
+        trackRect.anchorMax = new Vector2(0.5f, 0f);
+        trackRect.pivot = new Vector2(0.5f, 0f);
+        trackRect.anchoredPosition = new Vector2(0f, 40f);
+        trackRect.sizeDelta = new Vector2(540f, 14f);
+
+        Image trackImg = barTrackGo.GetComponent<Image>();
+        trackImg.color = new Color(0.15f, 0.18f, 0.24f, 1f);
+
+        GameObject barFillGo = new GameObject("RespawnProgressFill", typeof(RectTransform), typeof(Image));
+        barFillGo.transform.SetParent(barTrackGo.transform, false);
+
+        deathProgressFillRect = barFillGo.GetComponent<RectTransform>();
+        deathProgressFillRect.anchorMin = Vector2.zero;
+        deathProgressFillRect.anchorMax = new Vector2(0f, 1f);
+        deathProgressFillRect.offsetMin = Vector2.zero;
+        deathProgressFillRect.offsetMax = Vector2.zero;
+
+        Image fillImg = barFillGo.GetComponent<Image>();
+        fillImg.color = hpRed;
+
+        deathOverlayPanel.SetActive(false);
+    }
+
+    private void UpdateDeathOverlay(bool isRespawning)
+    {
+        if (isRespawning)
+        {
+            EnsureDeathOverlayCreated();
+
+            if (!wasRespawningUI)
+            {
+                wasRespawningUI = true;
+                deathOverlayPanel.transform.SetAsLastSibling();
+                deathOverlayPanel.SetActive(true);
+                if (deathOverlayCanvasGroup != null) deathOverlayCanvasGroup.alpha = 0f;
+
+                if (deathSpringCoroutine != null)
+                {
+                    StopCoroutine(deathSpringCoroutine);
+                    deathSpringCoroutine = null;
+                }
+                if (deathCardRect != null)
+                    deathSpringCoroutine = StartCoroutine(AnimateSpring(deathCardRect));
+            }
+
+            if (deathOverlayCanvasGroup != null && deathOverlayCanvasGroup.alpha < 1f)
+                deathOverlayCanvasGroup.alpha = Mathf.MoveTowards(deathOverlayCanvasGroup.alpha, 1f, Time.unscaledDeltaTime * 5.5f);
+
+            float rem = Mathf.Clamp(PlayerDamageNew.LocalRespawnRemaining, 0f, RespawnDurationSeconds);
+            if (deathCountdownText != null)
+                deathCountdownText.text = $"Respawning in {rem.ToString("0.0", CultureInfo.InvariantCulture)}s...";
+
+            if (deathProgressFillRect != null)
+            {
+                float progress = 1f - Mathf.Clamp01(rem / RespawnDurationSeconds);
+                deathProgressFillRect.anchorMax = new Vector2(progress, 1f);
+            }
+        }
+        else if (wasRespawningUI)
+        {
+            wasRespawningUI = false;
+
+            if (deathSpringCoroutine != null)
+            {
+                StopCoroutine(deathSpringCoroutine);
+                deathSpringCoroutine = null;
+            }
+
+            if (deathCardRect != null)
+                deathCardRect.localScale = Vector3.one;
+            if (deathOverlayCanvasGroup != null)
+                deathOverlayCanvasGroup.alpha = 0f;
+            if (deathOverlayPanel != null)
+                deathOverlayPanel.SetActive(false);
+        }
+    }
+
+    private void ForceClosePauseOnDeath()
+    {
+        bool hadPauseOpen = isPaused || IsMultiplayerPaused || (pauseMenuPanel != null && pauseMenuPanel.activeSelf);
+        if (!hadPauseOpen) return;
+
+        isPaused = false;
+        IsMultiplayerPaused = false;
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        ApplyAudioVolumes();
+        FlushDirtyPrefs();
+
+        if ((NetworkClient.active || NetworkServer.active) && NetworkClient.localPlayer != null)
+        {
+            GameObject localObj = NetworkClient.localPlayer.gameObject;
+            MouseLook[] looks = localObj.GetComponentsInChildren<MouseLook>(true);
+            for (int i = 0; i < looks.Length; i++)
+                if (looks[i] != null) looks[i].enabled = true;
+        }
+
+        if (pauseSpringCoroutine != null)
+        {
+            StopCoroutine(pauseSpringCoroutine);
+            pauseSpringCoroutine = null;
+        }
+
+        if (pauseMenuPanel != null)
+        {
+            pauseMenuPanel.transform.localScale = Vector3.one;
+            pauseMenuPanel.SetActive(false);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -637,12 +1475,11 @@ public class GameHUDController : MonoBehaviour
         return null;
     }
 
-        private bool IsNoLimits(int slot, string typeName)
+    private bool IsNoLimits(int slot, string typeName)
     {
         if (NetworkClient.active) return true;
         try
         {
-
             switch (slot)
             {
                 case 1: return PreviewLabs.PlayerPrefs.GetInt("w0", 0) == 1;
@@ -789,7 +1626,6 @@ public class GameHUDController : MonoBehaviour
 
     private void CheckWinLoseConditions()
     {
-
         if (NetworkClient.active) return; // В мультиплеере смерть обрабатывается респавном в PlayerDamageNew
 
         if (isGameOver) return;
@@ -1029,9 +1865,9 @@ public class GameHUDController : MonoBehaviour
     // Pause / Scene
     // ------------------------------------------------------------------
 
-        private void TogglePause()
+    private void TogglePause()
     {
-        if (isGameOver) return;
+        if (isGameOver || PlayerDamageNew.IsLocalRespawning) return;
 
         bool isMultiplayer = NetworkClient.active || NetworkServer.active;
         isPaused = !isPaused;
@@ -1039,7 +1875,7 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
         ApplyAudioVolumes();
 
-                IsMultiplayerPaused = isMultiplayer && isPaused;
+        IsMultiplayerPaused = isMultiplayer && isPaused;
 
         if (isMultiplayer && NetworkClient.localPlayer != null)
         {
@@ -1048,7 +1884,6 @@ public class GameHUDController : MonoBehaviour
             for (int i = 0; i < looks.Length; i++)
                 if (looks[i] != null) looks[i].enabled = !isPaused;
         }
-
 
         if (!isPaused)
             FlushDirtyPrefs();
@@ -1074,7 +1909,6 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-
     private void PrepareForSceneLoad()
     {
         FlushDirtyPrefs();
@@ -1082,14 +1916,14 @@ public class GameHUDController : MonoBehaviour
         AudioListener.pause = false;
     }
 
-        private void RestartLevel()
+    private void RestartLevel()
     {
         if (NetworkClient.active || NetworkServer.active) return;
         PrepareForSceneLoad();
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
-        private void GoToMainMenu()
+    private void GoToMainMenu()
     {
         PrepareForSceneLoad();
         if (NetworkClient.active || NetworkServer.active)
@@ -1099,7 +1933,6 @@ public class GameHUDController : MonoBehaviour
         }
         SceneManager.LoadScene(MainMenuScene);
     }
-
 
     private void GoToNextLevel()
     {
@@ -1142,7 +1975,7 @@ public class GameHUDController : MonoBehaviour
     // Audio
     // ------------------------------------------------------------------
 
-        private void OnPauseSoundChanged(float val)
+    private void OnPauseSoundChanged(float val)
     {
         PlayerPrefs.SetFloat("SoundVolume", val);
         AudioListener.volume = val;
@@ -1161,7 +1994,6 @@ public class GameHUDController : MonoBehaviour
         UpdatePauseSoundIcon(val);
         ApplyAudioVolumes();
     }
-
 
     private void OnPauseMusicChanged(float val)
     {
@@ -1299,7 +2131,7 @@ public class GameHUDController : MonoBehaviour
         }
     }
 
-            private void ApplyAudioVolumes()
+    private void ApplyAudioVolumes()
     {
         EnsureSceneMusic();
 
@@ -1319,8 +2151,6 @@ public class GameHUDController : MonoBehaviour
                 sceneMusicSource.Stop();
         }
     }
-
-
 
     private void SyncLiveOneShotAudio()
     {

@@ -1,5 +1,4 @@
-﻿// WeaponScriptNEW.cs
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -136,7 +135,7 @@ public class WeaponScriptNEW : MonoBehaviour
         }
     }
 
-        public bool NoLimits
+    public bool NoLimits
     {
         get
         {
@@ -149,7 +148,6 @@ public class WeaponScriptNEW : MonoBehaviour
             catch { return false; }
         }
     }
-
 
     private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
     private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
@@ -191,8 +189,9 @@ public class WeaponScriptNEW : MonoBehaviour
 
     public virtual void Awake()
     {
-        GameObject playerObj = GameObject.Find("Player");
-        if (playerObj != null) target = playerObj.transform;
+        target = transform.root;
+        player = transform.root.gameObject;
+
         GameObject saveObj = GameObject.Find("SaveTool");
         if (saveObj != null) stScript = saveObj.GetComponent<SaveTool>();
         GameObject itemObj = GameObject.Find("02ItemStatus");
@@ -304,7 +303,8 @@ public class WeaponScriptNEW : MonoBehaviour
     {
         weaponCamera = GameObject.Find("Weapon Camera") ?? GameObject.Find("WeaponCamera");
         mainCamera = GameObject.Find("Main Camera") ?? GameObject.Find("MainCamera");
-        player = GameObject.Find("Player");
+        player = transform.root.gameObject;
+        if (target == null) target = transform.root;
         if (weaponCamera != null) weaponCam = weaponCamera.GetComponent<Camera>();
         if (mainCamera != null) mainCam = mainCamera.GetComponent<Camera>();
         if (muzzleFlash != null) muzzleFlash.enabled = false;
@@ -549,9 +549,12 @@ public class WeaponScriptNEW : MonoBehaviour
         bool enemyHit = false;
         RaycastHit hit;
 
-                int mask = Mirror.NetworkClient.active ? (layerMask.value | (1 << 0) | (1 << LayerMask.NameToLayer("Player"))) : layerMask.value;
-        if (Physics.Raycast(position, direction, out hit, range, mask))
+        int playerLayer = LayerMask.NameToLayer("Player");
+        int mask = Mirror.NetworkClient.active
+            ? (layerMask.value | (1 << 0) | (playerLayer >= 0 ? (1 << playerLayer) : 0))
+            : layerMask.value;
 
+        if (Physics.Raycast(position, direction, out hit, range, mask))
         {
             contact = hit.point + hit.normal * 0.015f;
             rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
@@ -566,7 +569,17 @@ public class WeaponScriptNEW : MonoBehaviour
             else if (tag == "Metal" || tag == "Vehicle") decal = Metal;
             else if (tag == "Dirt") decal = Dirt;
 
-            if (decal != null)
+            NetworkPlayerSetup hitNetPlayer = hit.collider != null ? hit.collider.GetComponentInParent<NetworkPlayerSetup>() : null;
+            if (Mirror.NetworkClient.active && hitNetPlayer != null)
+            {
+                if (!hitNetPlayer.isLocalPlayer && !hitNetPlayer.syncedIsRespawning)
+                {
+                    hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+                    GameHUDController.TriggerHitmarker();
+                    enemyHit = true;
+                }
+            }
+            else if (decal != null)
             {
                 GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation);
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
@@ -576,12 +589,11 @@ public class WeaponScriptNEW : MonoBehaviour
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
             }
-                        else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
+            else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
                 enemyHit = true;
             }
-
         }
 
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
@@ -602,7 +614,7 @@ public class WeaponScriptNEW : MonoBehaviour
 
         TracerRunner.Spawn(start, endPoint);
 
-                NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
         if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
         {
             int hitType = 0;
@@ -613,7 +625,6 @@ public class WeaponScriptNEW : MonoBehaviour
             }
             netSetup.CmdNotifyGunShot(position + direction * 0.7f, endPoint, hit.normal, hitType);
         }
-
 
         if (SoundOn && soundFire != null) PlayAudioClip(soundFire, transform.position, 0.7f * SoundVolume);
         m_LastFrameShot = Time.frameCount;
@@ -635,7 +646,7 @@ public class WeaponScriptNEW : MonoBehaviour
 
     private float GetSpreadMultiplier()
     {
-        if (player == null) player = GameObject.Find("Player");
+        if (player == null) player = transform.root.gameObject;
         bool inAir = false;
         bool moving = false;
         if (player != null)
@@ -663,19 +674,63 @@ public class WeaponScriptNEW : MonoBehaviour
         Camera cam = GetMainCamera();
         if (cam == null) return;
 
-        Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        Vector3 targetPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, layerMask.value)
-            ? aimHit.point
-            : aimRay.GetPoint(100f);
+        Transform selfRoot = transform.root;
+        Vector3 barrelPos = cam.transform.position + cam.transform.forward * 1.1f - cam.transform.up * 0.08f;
 
-        Transform muzzle = launchPosition != null ? launchPosition.transform : GetMuzzleTransform();
-        Vector3 barrelPos = muzzle != null
-            ? muzzle.position
-            : cam.transform.position + cam.transform.right * 0.16f - cam.transform.up * 0.14f + cam.transform.forward * 0.45f;
+        Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        int playerLayer = LayerMask.NameToLayer("Player");
+        int mask = Mirror.NetworkClient.active
+            ? (layerMask.value | (1 << 0) | (playerLayer >= 0 ? (1 << playerLayer) : 0))
+            : layerMask.value;
+
+        RaycastHit[] aimHits = Physics.RaycastAll(aimRay, range, mask, QueryTriggerInteraction.Ignore);
+        Array.Sort(aimHits, (a, b) => a.distance.CompareTo(b.distance));
+
+        Vector3 targetPoint = aimRay.GetPoint(100f);
+        for (int i = 0; i < aimHits.Length; i++)
+        {
+            RaycastHit aimHit = aimHits[i];
+            if (aimHit.collider == null) continue;
+            if (aimHit.transform.root == selfRoot) continue;
+            if (Vector3.Dot(aimHit.point - barrelPos, cam.transform.forward) > 0.05f)
+            {
+                targetPoint = aimHit.point;
+            }
+            break;
+        }
 
         Vector3 dirFromBarrel = (targetPoint - barrelPos).normalized;
+        if (dirFromBarrel.sqrMagnitude < 0.001f)
+            dirFromBarrel = cam.transform.forward;
+
         Rigidbody rb = UnityEngine.Object.Instantiate(projectilePrefab, barrelPos, Quaternion.LookRotation(dirFromBarrel));
         rb.velocity = dirFromBarrel * projectSpeed;
+        rb.SendMessage("SetLocalOwner", true, SendMessageOptions.DontRequireReceiver);
+
+        Collider[] rocketCols = rb.GetComponentsInChildren<Collider>(true);
+        Collider[] selfCols = selfRoot.GetComponentsInChildren<Collider>(true);
+        for (int r = 0; r < rocketCols.Length; r++)
+        {
+            if (rocketCols[r] == null) continue;
+            for (int s = 0; s < selfCols.Length; s++)
+            {
+                if (selfCols[s] == null) continue;
+                Physics.IgnoreCollision(rocketCols[r], selfCols[s]);
+            }
+        }
+
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
+        {
+            int slotToSync = weaponSlot;
+            if (slotToSync < 0)
+            {
+                WeaponManager wm = selfRoot.GetComponentInChildren<WeaponManager>(true);
+                slotToSync = wm != null ? wm.weaponToSelect : 5;
+            }
+            netSetup.CmdSpawnLauncherProjectile(slotToSync, barrelPos, dirFromBarrel, projectSpeed);
+        }
+
         PlayAnimationSafe(fireLauncherAnimGO, "FireGL", false);
 
         if (SoundOn && soundFire != null)
@@ -683,13 +738,6 @@ public class WeaponScriptNEW : MonoBehaviour
 
         m_LastFrameShot = Time.frameCount;
         KickBack();
-
-        if (target != null)
-        {
-            Collider col1 = rb.GetComponent<Collider>();
-            Collider col2 = target.GetComponent<Collider>();
-            if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
-        }
 
         if (!NoLimits) { item.a5 = Mathf.Max(0, item.a5 - 1); bulletsLeft = item.a5; }
         if (canReloadLauncher) StartCoroutine(ReloadLauncher());

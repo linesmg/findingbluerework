@@ -29,8 +29,15 @@ public class MeleeScriptFire : MonoBehaviour
     public float projectSpeed = 30f;
     private SaveTool stScript;
 
+    [HideInInspector] public int weaponSlot = -1;
+
     private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
     private bool SoundOn => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
+
+    public void SetWeaponSlot(int slot)
+    {
+        weaponSlot = slot;
+    }
 
     public virtual void Awake()
     {
@@ -122,7 +129,12 @@ public class MeleeScriptFire : MonoBehaviour
         Camera cam = GetMainCamera();
         Vector3 rayPos = cam != null ? cam.transform.position : transform.position;
         Vector3 direction = cam != null ? cam.transform.forward : transform.forward;
+
+        int playerLayer = LayerMask.NameToLayer("Player");
         int meleeMask = layerMask.value | 1 | (1 << LayerMask.NameToLayer("TransparentFX"));
+        if (Mirror.NetworkClient.active && playerLayer >= 0)
+            meleeMask |= (1 << playerLayer);
+
         float reach = Mathf.Max(meleeAttackRange, 3.8f);
 
         RaycastHit[] hits = Physics.SphereCastAll(rayPos, 0.35f, direction, reach, meleeMask, QueryTriggerInteraction.Collide);
@@ -134,7 +146,24 @@ public class MeleeScriptFire : MonoBehaviour
             RaycastHit hit = hits[i];
             if (hit.collider == null || hit.transform.root == transform.root) continue;
 
-            if (hit.rigidbody != null)
+            NetworkPlayerSetup hitNetPlayer = Mirror.NetworkClient.active
+                ? hit.collider.GetComponentInParent<NetworkPlayerSetup>()
+                : null;
+
+            if (hitNetPlayer != null)
+            {
+                if (hitNetPlayer.isLocalPlayer || hitNetPlayer.syncedIsRespawning) continue;
+
+                if (meleeHitEnemy != null)
+                    Instantiate(meleeHitEnemy, hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal));
+                PlaySlashSound();
+
+                hit.collider.SendMessageUpwards("ApplyDamage", meleeDamage, SendMessageOptions.DontRequireReceiver);
+                GameHUDController.TriggerHitmarker();
+                break;
+            }
+
+            if (hit.rigidbody != null && hit.transform.tag != "Player")
                 hit.rigidbody.AddForceAtPosition(force * direction, hit.point);
 
             string tag = hit.transform.tag;
@@ -219,31 +248,87 @@ public class MeleeScriptFire : MonoBehaviour
         selected = false;
     }
 
+    private int GetSwordWeaponSlot()
+    {
+        if (weaponSlot >= 0) return weaponSlot;
+
+        WeaponManager wm = transform.root.GetComponentInChildren<WeaponManager>(true);
+        if (wm != null)
+        {
+            if (wm.weaponsInUse != null)
+            {
+                for (int i = 0; i < wm.weaponsInUse.Length; i++)
+                {
+                    GameObject w = wm.weaponsInUse[i];
+                    if (w != null && (w == gameObject || transform.IsChildOf(w.transform)))
+                    {
+                        weaponSlot = i;
+                        return i;
+                    }
+                }
+            }
+            return wm.weaponToSelect;
+        }
+
+        return 8;
+    }
+
     public virtual void fireProjectile()
     {
         if (projectilePrefab == null) return;
         Camera cam = GetMainCamera();
 
+        Transform selfRoot = transform.root;
         Vector3 spawnPos = cam != null
-            ? (cam.transform.position + cam.transform.forward * 0.85f - cam.transform.up * 0.1f)
+            ? (cam.transform.position + cam.transform.forward * 0.95f - cam.transform.up * 0.08f)
             : (launchPosition != null ? launchPosition.transform.position : transform.position);
 
         Vector3 dir = cam != null ? cam.transform.forward : transform.forward;
         if (cam != null)
         {
             Ray aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            if (Physics.Raycast(aimRay, out RaycastHit aimHit, 250f, layerMask.value))
+            int playerLayer = LayerMask.NameToLayer("Player");
+            int mask = Mirror.NetworkClient.active
+                ? (layerMask.value | (1 << 0) | (playerLayer >= 0 ? (1 << playerLayer) : 0))
+                : layerMask.value;
+
+            RaycastHit[] aimHits = Physics.RaycastAll(aimRay, 250f, mask, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(aimHits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < aimHits.Length; i++)
             {
-                dir = (aimHit.point - spawnPos).normalized;
+                RaycastHit aimHit = aimHits[i];
+                if (aimHit.collider == null || aimHit.transform.root == selfRoot) continue;
+                if (Vector3.Dot(aimHit.point - spawnPos, cam.transform.forward) > 0.05f)
+                    dir = (aimHit.point - spawnPos).normalized;
+                break;
             }
         }
 
+        if (dir.sqrMagnitude < 0.001f)
+            dir = cam != null ? cam.transform.forward : transform.forward;
+
         Rigidbody rb = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(dir));
         rb.velocity = dir * projectSpeed;
+        rb.SendMessage("SetLocalOwner", true, SendMessageOptions.DontRequireReceiver);
 
-        Collider col1 = rb.GetComponent<Collider>();
-        Collider col2 = transform.root.GetComponent<Collider>();
-        if (col1 != null && col2 != null) Physics.IgnoreCollision(col1, col2);
+        Collider[] projCols = rb.GetComponentsInChildren<Collider>(true);
+        Collider[] selfCols = selfRoot.GetComponentsInChildren<Collider>(true);
+        for (int p = 0; p < projCols.Length; p++)
+        {
+            if (projCols[p] == null) continue;
+            for (int s = 0; s < selfCols.Length; s++)
+            {
+                if (selfCols[s] == null) continue;
+                Physics.IgnoreCollision(projCols[p], selfCols[s]);
+            }
+        }
+
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
+        {
+            netSetup.CmdSpawnSwordProjectile(GetSwordWeaponSlot(), spawnPos, dir, projectSpeed);
+        }
     }
 
     private Camera GetMainCamera()

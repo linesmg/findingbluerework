@@ -75,8 +75,16 @@ public class WeaponManager : MonoBehaviour
             if (item.weapon9 != 0) eqmt10 = true;
         }
 
-        // ВОЗВРАЩАЕМ БИТУ! Слот 0 - это всегда бита/кулаки.
-        weaponToSelect = 0;
+                if (Mirror.NetworkClient.active)
+        {
+            eqmt1 = true;
+            eqmt2 = true;
+            weaponToSelect = 2;
+        }
+        else
+        {
+            weaponToSelect = 0;
+        }
         DeselectWeapon();
     }
 

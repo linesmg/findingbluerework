@@ -5,6 +5,9 @@ using UnityEngine.UI;
 
 public class PlayerDamageNew : MonoBehaviour
 {
+    public static bool IsLocalRespawning { get; private set; }
+    public static float LocalRespawnRemaining { get; private set; }
+
     public float hitPoints = 300f;
     public AudioClip painSound;
     public float painTime = 1f;
@@ -42,8 +45,22 @@ public class PlayerDamageNew : MonoBehaviour
         totalHp = hitPoints;
     }
 
+    protected virtual void OnDisable()
+    {
+        if (isRespawning)
+        {
+            isRespawning = false;
+            IsLocalRespawning = false;
+            LocalRespawnRemaining = 0f;
+            respawnTimer = 0f;
+        }
+    }
+
     public virtual void Update()
     {
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        if (NetworkClient.active && netSetup != null && !netSetup.isLocalPlayer) return;
+
         if (totalHp <= 0f) return;
 
         if (Mathf.Approximately(totalHp, 300f))
@@ -55,21 +72,28 @@ public class PlayerDamageNew : MonoBehaviour
         else if (Mathf.Approximately(totalHp, 450f))
         {
             SetBar(progressBar, hitPoints / 300f);
-            SetBarVisible(progressBar2, (hitPoints - 300f) / 150f > 0f);
-            SetBar(progressBar2, (hitPoints - 300f) / 150f);
+            float bar2Val = (hitPoints - 300f) / 150f;
+            SetBar(progressBar2, bar2Val);
+            SetBarVisible(progressBar2, bar2Val > 0f);
             SetBarVisible(progressBar3, false);
         }
         else if (Mathf.Approximately(totalHp, 600f))
         {
             SetBar(progressBar, hitPoints / 300f);
-            SetBar(progressBar2, (hitPoints - 300f) / 300f);
+            float bar2Val = (hitPoints - 300f) / 300f;
+            SetBar(progressBar2, bar2Val);
+            SetBarVisible(progressBar2, bar2Val > 0f);
             SetBarVisible(progressBar3, false);
         }
         else if (Mathf.Approximately(totalHp, 900f))
         {
             SetBar(progressBar, hitPoints / 300f);
-            SetBar(progressBar2, (hitPoints - 300f) / 300f);
-            SetBar(progressBar3, (hitPoints - 600f) / 300f);
+            float bar2Val = (hitPoints - 300f) / 300f;
+            float bar3Val = (hitPoints - 600f) / 300f;
+            SetBar(progressBar2, bar2Val);
+            SetBarVisible(progressBar2, bar2Val > 0f);
+            SetBar(progressBar3, bar3Val);
+            SetBarVisible(progressBar3, bar3Val > 0f);
         }
         else
         {
@@ -104,11 +128,31 @@ public class PlayerDamageNew : MonoBehaviour
     {
         if (hitPoints <= 0f || isRespawning) return;
 
-        NetworkPlayerSetup netSetup = GetComponent<NetworkPlayerSetup>();
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
         if (NetworkClient.active && netSetup != null && !netSetup.isLocalPlayer)
         {
-            // Если мы попали по вражескому игроку — отправляем урон на сервер
-            netSetup.CmdDealDamageToThisPlayer(damage);
+            if (netSetup.syncedIsRespawning) return;
+
+            NetworkPlayerSetup localSetup = NetworkClient.localPlayer != null
+                ? NetworkClient.localPlayer.GetComponent<NetworkPlayerSetup>()
+                : null;
+            if (localSetup != null)
+            {
+                string attackerNick = !string.IsNullOrEmpty(localSetup.syncedNickname)
+                    ? localSetup.syncedNickname
+                    : MultiplayerMenuUI.LocalMatchNickname;
+                int attackerTeam = localSetup.GetEffectiveTeam();
+                string weaponName = localSetup.GetActiveWeaponDisplayName();
+                localSetup.CmdDealDamageToTarget(netSetup.netId, damage, attackerNick, attackerTeam, weaponName);
+            }
+            else
+            {
+                netSetup.CmdDealDamageToThisPlayer(
+                    damage,
+                    MultiplayerMenuUI.LocalMatchNickname,
+                    MultiplayerMenuUI.LocalMatchTeam,
+                    "WEAPON");
+            }
             return;
         }
 
@@ -140,13 +184,30 @@ public class PlayerDamageNew : MonoBehaviour
         turnOn = false;
     }
 
-        public virtual void Die()
+    public virtual void Die()
     {
         if (NetworkClient.active)
         {
-            NetworkPlayerSetup netSetup = GetComponent<NetworkPlayerSetup>();
+            NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
             if (netSetup != null && netSetup.isLocalPlayer && !isRespawning)
+            {
+                string killerNick = netSetup.lastAttackerNick;
+                int killerTeam = netSetup.lastAttackerTeam;
+                string weaponName = netSetup.lastAttackerWeapon;
+
+                if (string.IsNullOrEmpty(killerNick) || (Time.time - netSetup.lastAttackTime) > 15f)
+                {
+                    killerNick = !string.IsNullOrEmpty(netSetup.syncedNickname)
+                        ? netSetup.syncedNickname
+                        : MultiplayerMenuUI.LocalMatchNickname;
+                    killerTeam = netSetup.GetEffectiveTeam();
+                    weaponName = "FALL";
+                }
+
+                netSetup.ClearLastAttacker();
+                netSetup.CmdReportPlayerDeath(killerNick, killerTeam, weaponName);
                 StartCoroutine(MultiplayerRespawnRoutine());
+            }
             return;
         }
 
@@ -162,21 +223,38 @@ public class PlayerDamageNew : MonoBehaviour
         }
     }
 
-            private IEnumerator MultiplayerRespawnRoutine()
+    private IEnumerator MultiplayerRespawnRoutine()
     {
         isRespawning = true;
         respawnTimer = 3f;
+        IsLocalRespawning = true;
+        LocalRespawnRemaining = respawnTimer;
+
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+        if (netSetup != null && NetworkClient.ready)
+            netSetup.CmdSetRespawning(true);
 
         RigidController rc = GetComponent<RigidController>();
         if (rc != null) rc.enabled = false;
 
-        // Выключаем WeaponManager и все активные скрипты оружия/ближнего боя на время смерти
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            if (!rb.isKinematic)
+            {
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+            rb.isKinematic = true;
+        }
+
         WeaponManager wm = GetComponentInChildren<WeaponManager>(true);
         if (wm != null)
         {
             wm.canSwitch = false;
             wm.enabled = false;
         }
+
         MonoBehaviour[] childScripts = GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = 0; i < childScripts.Length; i++)
         {
@@ -192,26 +270,27 @@ public class PlayerDamageNew : MonoBehaviour
         while (respawnTimer > 0f)
         {
             respawnTimer -= Time.deltaTime;
+            LocalRespawnRemaining = Mathf.Max(0f, respawnTimer);
             yield return null;
         }
+        LocalRespawnRemaining = 0f;
 
-        NetworkPlayerSetup netSetup = GetComponent<NetworkPlayerSetup>();
-        string targetSpawnName = (netSetup != null && netSetup.syncedTeam == 1) ? "RedSpawn" : "BlueSpawn";
-        GameObject spawnObj = GameObject.Find(targetSpawnName);
+        int team = netSetup != null ? netSetup.GetEffectiveTeam() : MultiplayerMenuUI.LocalMatchTeam;
 
-        if (spawnObj != null)
+        if (netSetup != null)
+            yield return StartCoroutine(netSetup.RespawnTeleportRoutine(team));
+
+        if (rb != null)
         {
-            transform.position = spawnObj.transform.position;
-            transform.rotation = spawnObj.transform.rotation;
+            rb.isKinematic = false;
+            rb.velocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.WakeUp();
         }
-
-        Rigidbody rb = GetComponent<Rigidbody>();
-        if (rb != null) rb.velocity = Vector3.zero;
 
         hitPoints = totalHp > 0f ? totalHp : 300f;
         if (rc != null) rc.enabled = true;
 
-        // Возвращаем оружие и возможность переключать слоты после респавна
         for (int i = 0; i < childScripts.Length; i++)
         {
             if (childScripts[i] == null) continue;
@@ -229,38 +308,16 @@ public class PlayerDamageNew : MonoBehaviour
             wm.DeselectWeapon();
         }
 
+        if (netSetup != null)
+        {
+            netSetup.ClearLastAttacker();
+            if (NetworkClient.ready)
+                netSetup.CmdSetRespawning(false);
+        }
+
         isRespawning = false;
-    }
-
-
-    private void OnGUI()
-    {
-        if (!isRespawning) return;
-
-        Color prevColor = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.82f);
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-
-        GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = 44,
-            fontStyle = FontStyle.Bold
-        };
-        titleStyle.normal.textColor = new Color(0.95f, 0.25f, 0.25f);
-
-        GUIStyle subStyle = new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = 26
-        };
-        subStyle.normal.textColor = Color.white;
-
-        int secLeft = Mathf.CeilToInt(Mathf.Max(0.1f, respawnTimer));
-        GUI.color = Color.white;
-        GUI.Label(new Rect(0f, Screen.height * 0.42f, Screen.width, 60f), "YOU WERE ELIMINATED", titleStyle);
-        GUI.Label(new Rect(0f, Screen.height * 0.50f, Screen.width, 50f), "Respawning in " + secLeft + "...", subStyle);
-        GUI.color = prevColor;
+        IsLocalRespawning = false;
+        LocalRespawnRemaining = 0f;
     }
 
     public virtual void Main() { }

@@ -150,7 +150,8 @@ public class WeaponScriptNEW1 : MonoBehaviour
 
     private float SoundVolume => PlayerPrefs.GetFloat("SoundVolume", 1f);
     private bool SoundEnabled => SoundVolume > 0.01f && (stScript == null || stScript.soundOn != 0);
-        public bool NoLimits
+
+    public bool NoLimits
     {
         get
         {
@@ -159,7 +160,6 @@ public class WeaponScriptNEW1 : MonoBehaviour
             catch { return false; }
         }
     }
-
 
     private Camera GetMainCamera()
     {
@@ -569,9 +569,12 @@ public class WeaponScriptNEW1 : MonoBehaviour
         bool enemyHit = false;
         RaycastHit hit;
 
-               int mask = Mirror.NetworkClient.active ? (layerMask.value | (1 << 0) | (1 << LayerMask.NameToLayer("Player"))) : layerMask.value;
-        if (Physics.Raycast(position, direction, out hit, range, mask))
+        int playerLayer = LayerMask.NameToLayer("Player");
+        int mask = Mirror.NetworkClient.active
+            ? (layerMask.value | (1 << 0) | (playerLayer >= 0 ? (1 << playerLayer) : 0))
+            : layerMask.value;
 
+        if (Physics.Raycast(position, direction, out hit, range, mask))
         {
             contact = hit.point + hit.normal * 0.015f;
             rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
@@ -587,7 +590,17 @@ public class WeaponScriptNEW1 : MonoBehaviour
             else if (tag == "Metal" || tag == "Vehicle") decal = Metal;
             else if (tag == "Dirt") decal = Dirt;
 
-            if (decal != null)
+            NetworkPlayerSetup hitNetPlayer = hit.collider != null ? hit.collider.GetComponentInParent<NetworkPlayerSetup>() : null;
+            if (Mirror.NetworkClient.active && hitNetPlayer != null)
+            {
+                if (!hitNetPlayer.isLocalPlayer && !hitNetPlayer.syncedIsRespawning)
+                {
+                    hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
+                    GameHUDController.TriggerHitmarker();
+                    enemyHit = true;
+                }
+            }
+            else if (decal != null)
             {
                 GameObject hole = UnityEngine.Object.Instantiate(decal, contact, rotation);
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
@@ -597,12 +610,11 @@ public class WeaponScriptNEW1 : MonoBehaviour
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
             }
-                        else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
+            else if (tag == "Enemy" || (tag == "Player" && hit.transform.root != transform.root))
             {
                 if (hit.collider != null) hit.collider.SendMessageUpwards("ApplyDamage", damage, SendMessageOptions.DontRequireReceiver);
                 enemyHit = true;
             }
-
         }
 
         Vector3 endPoint = hit.collider != null ? hit.point : position + direction * range;
@@ -623,7 +635,8 @@ public class WeaponScriptNEW1 : MonoBehaviour
         }
 
         TracerRunner.Spawn(start, endPoint);
-                NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
+
+        NetworkPlayerSetup netSetup = GetComponentInParent<NetworkPlayerSetup>();
         if (Mirror.NetworkClient.active && netSetup != null && netSetup.isLocalPlayer)
         {
             int hitType = 0;
